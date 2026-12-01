@@ -1,15 +1,18 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import CopyList from '../components/CopyList.svelte';
   import FormatMark from '../components/FormatMark.svelte';
   import Icon from '../components/Icon.svelte';
+  import NoteCard from '../components/NoteCard.svelte';
   import StatusPicker from '../components/StatusPicker.svelte';
+  import TagChip from '../components/TagChip.svelte';
+  import { noteTitle } from '../lib/notes';
   import { displayTitle, FORMATS, formatOf, sourceOf } from '../lib/links';
   import { router } from '../lib/router.svelte';
   import { STATUS_LABEL } from '../lib/resources';
   import { store } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import type { Status } from '../lib/types';
-  import { debounce, formatDate } from '../lib/util';
+  import { formatDate, normalize } from '../lib/util';
 
   let { id }: { id: string } = $props();
 
@@ -21,21 +24,31 @@
 
   const VIA: Record<string, string> = { app: 'in the app', batch: 'from a pasted list', claude: 'by Claude' };
 
-  // Notes save as you type (and when you leave the box), like the other apps.
-  let notes = $state(untrack(() => store.resourcesById.get(id)?.notes ?? ''));
-  let editingNotes = false;
-  const saveNotes = debounce(() => void flushNotes(), 800);
-  async function flushNotes() {
-    const cur = store.resourcesById.get(id);
-    if (!cur || (cur.notes ?? '') === notes) return;
-    const { notes: _old, ...rest } = cur;
-    await store.saveResource(notes.trim() ? { ...rest, notes } : rest);
-  }
-  // Notes changed on another device while this page is open.
-  $effect(() => {
-    const synced = r?.notes ?? '';
-    if (!editingNotes) notes = synced;
+  const tags = $derived((r?.tagIds ?? []).map((tid) => store.tagsById.get(tid)).filter((t) => !!t));
+  const notes = $derived(store.notesFor(id));
+  const copies = $derived(store.copiesFor(id));
+
+  // Linking a note that's already written (on other resources) to this one too.
+  let linking = $state(false);
+  let find = $state('');
+  const found = $derived.by(() => {
+    const words = normalize(find).split(' ').filter(Boolean);
+    return store.notes
+      .filter((n) => !n.resourceIds.includes(id))
+      .filter((n) => {
+        const text = normalize(`${noteTitle(n)} ${n.body}`);
+        return words.every((w) => text.includes(w));
+      })
+      .slice(0, 8);
   });
+  async function link(noteId: string) {
+    const n = store.notesById.get(noteId);
+    if (!n) return;
+    await store.saveNote({ ...n, resourceIds: [...n.resourceIds, id] });
+    linking = false;
+    find = '';
+    toasts.show('Note linked.');
+  }
 
   async function pick(s: Status) {
     if (!r) return;
@@ -96,6 +109,15 @@
         <p class="m0 small"><strong>Couldn't be opened when it was added:</strong> {r.access}. The link is kept as it is; open it yourself to check it.</p>
       </div>
     {/if}
+    {#if r.broken}
+      <div class="card notice">
+        <Icon name="broken" size={18} />
+        <p class="m0 small">
+          <strong>Link broken</strong> since {formatDate(r.broken.on)} (the site answered {r.broken.status}).
+          {#if copies.length}<a href="#/copy/{copies[0].id}">Open the saved copy</a>.{:else}No saved copy was kept.{/if}
+        </p>
+      </div>
+    {/if}
     {#if duplicate}
       <div class="card notice">
         <Icon name="copy" size={18} />
@@ -119,9 +141,9 @@
           <dt>Topics</dt>
           <dd class="chips">{#each topics as t (t.id)}<a class="chip" href="#/library?product={t.productId}&topic={t.id}">{t.name}</a>{/each}</dd>
         {/if}
-        {#if r.tags?.length}
+        {#if tags.length}
           <dt>Tags</dt>
-          <dd class="chips">{#each r.tags as t (t)}<a class="chip" href="#/library?tag={encodeURIComponent(t)}"><Icon name="tag" size={13} />{t}</a>{/each}</dd>
+          <dd class="chips">{#each tags as t (t.id)}<TagChip tag={t} href="#/library?tags={t.id}" />{/each}</dd>
         {/if}
         {#if r.release}
           <dt>Release</dt>
@@ -141,19 +163,34 @@
       {#if r.summary}<p class="m0 summary">{r.summary}</p>{/if}
     </section>
 
-    <section class="card stack">
-      <label class="field">
-        <span>Notes</span>
-        <textarea
-          bind:value={notes}
-          rows="5"
-          placeholder="What you learned, what to try, questions…"
-          onfocus={() => (editingNotes = true)}
-          oninput={saveNotes}
-          onblur={() => ((editingNotes = false), void flushNotes())}
-        ></textarea>
-      </label>
+    <section class="stack">
+      <div class="section-head">
+        <h2>Notes</h2>
+        <div class="row">
+          <button type="button" class="btn small" onclick={() => (linking = !linking)}><Icon name="link" size={16} />Link a note</button>
+          <a class="btn small primary" href="#/notes/new?resource={r.id}"><Icon name="plus" size={16} />New note</a>
+        </div>
+      </div>
+      {#if linking}
+        <div class="card stack">
+          <label class="field"><span>Find a note to put on this resource too</span><input type="search" bind:value={find} placeholder="Words in the note" /></label>
+          {#each found as n (n.id)}
+            <button type="button" class="pickn" onclick={() => link(n.id)}>
+              <Icon name="plus" size={16} /><span><strong>{noteTitle(n)}</strong> <span class="small muted">· {store.noteKindsById.get(n.kindId)?.name ?? 'Note'} · on {n.resourceIds.length}</span></span>
+            </button>
+          {:else}
+            <p class="small muted m0">{store.notes.length ? 'No other notes match.' : 'No notes yet.'}</p>
+          {/each}
+        </div>
+      {/if}
+      {#each notes as n (n.id)}
+        <NoteCard note={n} on={r.id} />
+      {:else}
+        <p class="small muted m0">No notes yet: add an AI summary, your own notes or key points.</p>
+      {/each}
     </section>
+
+    <CopyList {r} />
 
     <div><button type="button" class="btn danger" onclick={remove}><Icon name="trash" size={18} />Delete</button></div>
   </div>
@@ -219,6 +256,26 @@
   dd {
     margin: 0;
     min-width: 0;
+  }
+
+  .pickn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 4px;
+    border: 0;
+    background: none;
+    text-align: left;
+    color: var(--text);
+    font: inherit;
+  }
+
+  .pickn:hover {
+    background: var(--surface-2);
+  }
+
+  .section-head .row {
+    gap: 0.4rem;
   }
 
   .summary {

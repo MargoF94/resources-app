@@ -2,7 +2,8 @@
 // batch, or from Claude's list of links). Nothing here touches the browser, so the script that
 // adds links to the data repo uses the same rules.
 import { displayTitle, formatOf, sourceOf, urlKey, type Format } from './links';
-import type { AddedVia, Product, Resource, Status, Topic } from './types';
+import { hasTags } from './notes';
+import type { AddedVia, Note, Product, Resource, Status, Tag, Topic } from './types';
 import { collator, newId, normalize, today } from './util';
 
 export const STATUSES: { key: Status; label: string; hint: string }[] = [
@@ -42,6 +43,8 @@ export interface NewResource {
   productId?: string;
   alsoProductIds?: string[];
   topicIds?: string[];
+  tagIds?: string[];
+  /** Tag words (from Claude's lists): carried over to tag records when the app opens. */
   tags?: string[];
   status?: Status;
   starred?: boolean;
@@ -73,6 +76,7 @@ export function makeResource(input: NewResource, now = new Date()): Resource {
   const also = (input.alsoProductIds ?? []).filter((id) => id && id !== r.productId);
   if (also.length) r.alsoProductIds = [...new Set(also)];
   if (input.topicIds?.length) r.topicIds = [...new Set(input.topicIds)];
+  if (input.tagIds?.length) r.tagIds = [...new Set(input.tagIds)];
   if (input.tags?.length) r.tags = input.tags;
   if (input.starred) r.starred = true;
   for (const key of ['release', 'summary', 'notes', 'access'] as const) {
@@ -105,7 +109,9 @@ export interface Filter {
   status?: Status | 'open';
   format?: Format;
   source?: string;
-  tag?: string;
+  /** Tag ids: resources with all of them, or with any one (tagMode). */
+  tags?: string[];
+  tagMode?: 'all' | 'any';
   starred?: boolean;
   /** Search words: all must appear somewhere. */
   q?: string;
@@ -120,8 +126,14 @@ export const SORTS: { key: SortKey; label: string }[] = [
   { key: 'status', label: 'Status' },
 ];
 
-/** The text a search looks through: title, address, notes, summary, tags, topics, products and their other names. */
-export function searchText(r: Resource, products: Map<string, Product>, topics: Map<string, Topic>): string {
+/** Tags and notes, when the search should look at them too. */
+export interface SearchExtra {
+  tags?: Map<string, Tag>;
+  notesFor?: (resourceId: string) => Note[];
+}
+
+/** The text a search looks through: title, address, summary, tags, topics, products and their other names, notes. */
+export function searchText(r: Resource, products: Map<string, Product>, topics: Map<string, Topic>, extra: SearchExtra = {}): string {
   const names: string[] = [];
   for (const id of productIdsOf(r)) {
     const p = products.get(id);
@@ -131,10 +143,15 @@ export function searchText(r: Resource, products: Map<string, Product>, topics: 
     const t = topics.get(id);
     if (t) names.push(t.name);
   }
+  for (const id of r.tagIds ?? []) {
+    const t = extra.tags?.get(id);
+    if (t) names.push(t.name);
+  }
+  for (const n of extra.notesFor?.(r.id) ?? []) names.push(n.title, n.body);
   return normalize([r.title, r.url, r.summary ?? '', r.notes ?? '', r.release ?? '', r.access ?? '', ...(r.tags ?? []), ...names, sourceOf(r.url)].join(' \n '));
 }
 
-export function matches(r: Resource, f: Filter, products: Map<string, Product>, topics: Map<string, Topic>): boolean {
+export function matches(r: Resource, f: Filter, products: Map<string, Product>, topics: Map<string, Topic>, extra: SearchExtra = {}): boolean {
   if (r.deleted) return false;
   if (f.product === 'none' && r.productId) return false;
   if (f.product && f.product !== 'none' && !productIdsOf(r).includes(f.product)) return false;
@@ -143,11 +160,11 @@ export function matches(r: Resource, f: Filter, products: Map<string, Product>, 
   if (f.status && f.status !== 'open' && r.status !== f.status) return false;
   if (f.format && formatOf(r.url) !== f.format) return false;
   if (f.source && sourceOf(r.url) !== f.source) return false;
-  if (f.tag && !(r.tags ?? []).some((t) => normalize(t) === normalize(f.tag!))) return false;
+  if (f.tags?.length && !hasTags(r.tagIds, f.tags, f.tagMode ?? 'all')) return false;
   if (f.starred && !r.starred) return false;
   const words = normalize(f.q ?? '').split(' ').filter(Boolean);
   if (words.length) {
-    const text = searchText(r, products, topics);
+    const text = searchText(r, products, topics, extra);
     if (!words.every((w) => text.includes(w))) return false;
   }
   return true;
@@ -235,7 +252,7 @@ function csvCell(value: string): string {
 }
 
 /** A spreadsheet of resources: one row each. */
-export function resourcesCsv(list: Resource[], products: Map<string, Product>, topics: Map<string, Topic>): string {
+export function resourcesCsv(list: Resource[], products: Map<string, Product>, topics: Map<string, Topic>, tags: Map<string, Tag> = new Map()): string {
   const head = ['Title', 'URL', 'Product', 'Also in', 'Topics', 'Tags', 'Status', 'Starred', 'Format', 'Source', 'Release', 'Summary', 'Notes', 'Added', 'Finished'];
   const rows = list
     .filter((r) => !r.deleted)
@@ -245,7 +262,7 @@ export function resourcesCsv(list: Resource[], products: Map<string, Product>, t
       products.get(r.productId)?.name ?? '',
       (r.alsoProductIds ?? []).map((id) => products.get(id)?.name ?? '').filter(Boolean).join('; '),
       (r.topicIds ?? []).map((id) => topics.get(id)?.name ?? '').filter(Boolean).join('; '),
-      (r.tags ?? []).join('; '),
+      [...(r.tagIds ?? []).map((id) => tags.get(id)?.name ?? ''), ...(r.tags ?? [])].filter(Boolean).join('; '),
       STATUS_LABEL[r.status],
       r.starred ? 'yes' : '',
       formatOf(r.url),

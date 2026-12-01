@@ -493,3 +493,39 @@ summary {
   text-decoration: none;
   font-weight: 600;
 }
+
+/* Tag colours: dots and soft fills, checked for contrast on both themes' surfaces. */
+:root {
+  --tag-blue: #2470bd;
+  --tag-green: #1d7f4f;
+  --tag-orange: #b45f14;
+  --tag-pink: #b83c86;
+  --tag-purple: #7249b8;
+  --tag-teal: #127a7a;
+  --tag-red: #b93a3a;
+  --tag-grey: #6c737a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --tag-blue: #6aa3e6;
+    --tag-green: #52b985;
+    --tag-orange: #e0904a;
+    --tag-pink: #e27ab7;
+    --tag-purple: #ad8eeb;
+    --tag-teal: #4fb8b8;
+    --tag-red: #e57d7d;
+    --tag-grey: #9aa2a9;
+  }
+}
+
+:root[data-theme='dark'] {
+  --tag-blue: #6aa3e6;
+  --tag-green: #52b985;
+  --tag-orange: #e0904a;
+  --tag-pink: #e27ab7;
+  --tag-purple: #ad8eeb;
+  --tag-teal: #4fb8b8;
+  --tag-red: #e57d7d;
+  --tag-grey: #9aa2a9;
+}

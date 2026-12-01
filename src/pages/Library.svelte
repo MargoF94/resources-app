@@ -2,9 +2,11 @@
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import ResourceRow from '../components/ResourceRow.svelte';
+  import TagChip from '../components/TagChip.svelte';
+  import { groupTags } from '../lib/notes';
   import { FORMATS, formatOf, sourceOf, type Format } from '../lib/links';
   import { router } from '../lib/router.svelte';
-  import { isStatus, matches, resourcesCsv, SORTS, sortResources, statusCounts, STATUSES, tagsInUse, type Filter, type SortKey } from '../lib/resources';
+  import { isStatus, matches, resourcesCsv, SORTS, sortResources, statusCounts, STATUSES, type Filter, type SortKey } from '../lib/resources';
   import { store } from '../lib/store.svelte';
   import { collator, debounce, downloadText, plural, today } from '../lib/util';
 
@@ -20,7 +22,8 @@
       status: status === 'open' || isStatus(status) ? status : undefined,
       format: format in FORMATS ? (format as Format) : undefined,
       source: query.get('source') || undefined,
-      tag: query.get('tag') || undefined,
+      tags: (query.get('tags') ?? '').split(',').filter(Boolean),
+      tagMode: query.get('tagmode') === 'any' ? 'any' : 'all',
       starred: query.get('starred') === '1',
       q: query.get('q') || undefined,
     };
@@ -40,7 +43,8 @@
   const topics = $derived(product ? store.topicsOf(product.id) : []);
 
   /** Matching everything but the status, so each status button can show its count. */
-  const beforeStatus = $derived(store.resources.filter((r) => matches(r, { ...filter, status: undefined }, store.productsById, store.topicsById)));
+  const extra = { tags: store.tagsById, notesFor: (id: string) => store.notesFor(id) };
+  const beforeStatus = $derived(store.resources.filter((r) => matches(r, { ...filter, status: undefined }, store.productsById, store.topicsById, extra)));
   const counts = $derived(statusCounts(beforeStatus));
   const openCount = $derived(counts.inbox + counts['to-read'] + counts.reading);
   const results = $derived(
@@ -54,13 +58,15 @@
 
   const formats = $derived([...new Set(store.resources.map((r) => formatOf(r.url)))].sort((a, b) => collator.compare(FORMATS[a].label, FORMATS[b].label)));
   const sources = $derived([...new Set(store.resources.map((r) => sourceOf(r.url)))].sort(collator.compare));
-  const tags = $derived(tagsInUse(store.resources));
-  const moreOn = $derived(!!(filter.format || filter.source || filter.tag || filter.starred));
+  const tagGroups = $derived(groupTags(store.tags, store.tagGroups));
+  const chosenTags = $derived((filter.tags ?? []).map((id) => store.tagsById.get(id)).filter((t) => !!t));
+  const setTags = (ids: string[]) => router.setQuery({ tags: ids.length ? ids.join(',') : undefined, tagmode: ids.length > 1 ? query.get('tagmode') ?? undefined : undefined });
+  const moreOn = $derived(!!(filter.format || filter.source || filter.starred));
 
   const title = $derived(filter.product === 'none' ? 'Not sorted' : (product?.name ?? 'Library'));
 
   function exportCsv() {
-    downloadText(`resources-${today()}.csv`, resourcesCsv(results, store.productsById, store.topicsById), 'text/csv');
+    downloadText(`resources-${today()}.csv`, resourcesCsv(results, store.productsById, store.topicsById, store.tagsById), 'text/csv');
   }
 </script>
 
@@ -107,6 +113,27 @@
       {/each}
     </div>
 
+    <div class="tagrow">
+      <select class="addtag" value="" onchange={(e) => e.currentTarget.value && setTags([...(filter.tags ?? []), e.currentTarget.value])} aria-label="Filter by tag">
+        <option value="">{chosenTags.length ? 'Add a tag…' : 'Filter by tags…'}</option>
+        {#each tagGroups as g (g.group?.id ?? '')}
+          <optgroup label={g.group?.name ?? 'Other tags'}>
+            {#each g.tags.filter((t) => !filter.tags?.includes(t.id)) as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+          </optgroup>
+        {/each}
+      </select>
+      {#each chosenTags as t (t.id)}
+        <button type="button" class="tagoff" aria-label="Remove the tag filter {t.name}" onclick={() => setTags((filter.tags ?? []).filter((x) => x !== t.id))}><TagChip tag={t} /><Icon name="close" size={14} /></button>
+      {/each}
+      {#if chosenTags.length > 1}
+        <div class="segs mini" role="group" aria-label="Match">
+          <button type="button" class:on={filter.tagMode !== 'any'} onclick={() => router.setQuery({ tagmode: undefined })}>All of them</button>
+          <button type="button" class:on={filter.tagMode === 'any'} onclick={() => router.setQuery({ tagmode: 'any' })}>Any of them</button>
+        </div>
+      {/if}
+      <a class="small manage" href="#/tags">Manage tags</a>
+    </div>
+
     <details open={moreOn}>
       <summary class="small">More filters{moreOn ? ' (on)' : ''}</summary>
       <div class="grid-2 more">
@@ -122,13 +149,6 @@
           <select value={filter.source ?? ''} onchange={(e) => router.setQuery({ source: e.currentTarget.value || undefined })}>
             <option value="">Any source</option>
             {#each sources as s (s)}<option value={s}>{s}</option>{/each}
-          </select>
-        </label>
-        <label class="field">
-          <span>Tag</span>
-          <select value={filter.tag ?? ''} onchange={(e) => router.setQuery({ tag: e.currentTarget.value || undefined })}>
-            <option value="">Any tag</option>
-            {#each tags as t (t)}<option value={t}>{t}</option>{/each}
           </select>
         </label>
         <label class="field">
@@ -182,5 +202,44 @@
   .check {
     min-height: 42px;
     align-items: center;
+  }
+
+  .tagrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .addtag {
+    width: auto;
+    min-height: 36px;
+    padding: 0.2em 0.6em;
+    font-size: 0.9rem;
+  }
+
+  .tagoff {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--text-2);
+  }
+
+  .segs.mini {
+    padding: 3px;
+  }
+
+  .segs.mini button {
+    min-height: 30px;
+    font-size: 0.8rem;
+  }
+
+  .manage {
+    margin-left: auto;
+    text-decoration: none;
+    font-weight: 600;
   }
 </style>

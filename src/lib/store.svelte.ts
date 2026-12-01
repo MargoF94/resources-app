@@ -3,11 +3,12 @@
 import * as db from './db';
 import { urlKey } from './links';
 import { emptyCollections, mergeCollections } from './merge';
+import { carryOver, SEED_NOTE_KINDS } from './notes';
 import { SEED_PRODUCTS } from './products';
 import { keyIndex, withStatus } from './resources';
 import { COLLECTION_NAMES } from './types';
-import type { BaseRecord, CollectionName, Collections, Product, Resource, Settings, Status, Topic } from './types';
-import { collator, nowIso } from './util';
+import type { BaseRecord, CollectionName, Collections, Copy, Note, NoteKind, Product, Resource, Settings, Status, Tag, TagGroup, Topic } from './types';
+import { collator, newId, nowIso } from './util';
 
 type Listener = () => void;
 
@@ -42,6 +43,21 @@ class Store {
   byKey = $derived(keyIndex(this.data.resources));
   settings = $derived<Settings>(this.data.settings.find((s) => s.id === 'settings' && !s.deleted) ?? DEFAULT_SETTINGS);
   inboxCount = $derived(this.resources.filter((r) => r.status === 'inbox').length);
+  notes = $derived(live(this.data.notes).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+  notesById = $derived(byId(this.data.notes));
+  /** Each resource's notes, newest change first. */
+  notesByResource = $derived.by(() => {
+    const out = new Map<string, Note[]>();
+    for (const n of this.notes) for (const id of n.resourceIds) (out.get(id) ?? out.set(id, []).get(id)!).push(n);
+    return out;
+  });
+  noteKinds = $derived(live(this.data.noteKinds).sort((a, b) => a.order - b.order || collator.compare(a.name, b.name)));
+  noteKindsById = $derived(byId(this.data.noteKinds));
+  tags = $derived(live(this.data.tags).sort((a, b) => a.order - b.order || collator.compare(a.name, b.name)));
+  tagsById = $derived(byId(this.data.tags));
+  tagGroups = $derived(live(this.data.tagGroups).sort((a, b) => a.order - b.order || collator.compare(a.name, b.name)));
+  copiesByResource = $derived(groupBy(live(this.data.copies).sort((a, b) => (b.savedAt ?? b.createdAt).localeCompare(a.savedAt ?? a.createdAt)), (c) => c.resourceId));
+  copiesById = $derived(byId(this.data.copies));
 
   #listeners = new Set<Listener>();
 
@@ -67,9 +83,18 @@ class Store {
 
   async load(): Promise<void> {
     this.data = await db.loadAll();
-    // The starting products, unless they're already here (or were changed or deleted).
-    await this.applyRemote({ products: SEED_PRODUCTS });
+    // The starting products and note kinds, unless they're already here (or were changed or deleted).
+    await this.applyRemote({ products: SEED_PRODUCTS, noteKinds: SEED_NOTE_KINDS });
     this.loaded = true;
+    await this.carryOver();
+  }
+
+  /** Tags typed as words and the old notes box become tags and "My notes" notes (once, on any device). */
+  async carryOver(): Promise<void> {
+    const out = carryOver(this.data);
+    await this.put('tags', out.tags);
+    await this.put('notes', out.notes);
+    await this.put('resources', out.resources);
   }
 
   /** Called after every local change (used to schedule sync). */
@@ -221,6 +246,87 @@ class Store {
       });
     await this.put('resources', touched);
     await this.remove('topics', [t]);
+  }
+
+  // ---- notes -----------------------------------------------------------
+
+  notesFor(resourceId: string): Note[] {
+    return this.notesByResource.get(resourceId) ?? [];
+  }
+
+  async saveNote(n: Note): Promise<void> {
+    await this.put('notes', [n]);
+  }
+
+  async deleteNote(n: Note): Promise<void> {
+    await this.remove('notes', [n]);
+  }
+
+  async saveNoteKinds(list: NoteKind[]): Promise<void> {
+    await this.put('noteKinds', list);
+  }
+
+  /** Deletes a kind; its notes become "My notes". */
+  async deleteNoteKind(k: NoteKind): Promise<void> {
+    await this.put('notes', this.notes.filter((n) => n.kindId === k.id).map((n) => ({ ...n, kindId: 'my-notes' })));
+    await this.remove('noteKinds', [k]);
+  }
+
+  // ---- tags ------------------------------------------------------------
+
+  async saveTags(list: Tag[]): Promise<void> {
+    await this.put('tags', list);
+  }
+
+  /** Takes a tag off every resource and note that has it, or puts `into` there instead (merging). */
+  async #retag(from: Tag, into?: Tag): Promise<void> {
+    const swap = (ids: string[] | undefined) => {
+      const left = (ids ?? []).filter((id) => id !== from.id);
+      if (into && !left.includes(into.id)) left.push(into.id);
+      return left.length ? left : undefined;
+    };
+    await this.put('resources', this.resources.filter((r) => r.tagIds?.includes(from.id)).map((r) => ({ ...r, tagIds: swap(r.tagIds) })));
+    await this.put('notes', this.notes.filter((n) => n.tagIds?.includes(from.id)).map((n) => ({ ...n, tagIds: swap(n.tagIds) })));
+  }
+
+  async deleteTag(t: Tag): Promise<void> {
+    await this.#retag(t);
+    await this.remove('tags', [t]);
+  }
+
+  async mergeTag(from: Tag, into: Tag): Promise<void> {
+    await this.#retag(from, into);
+    await this.remove('tags', [from]);
+  }
+
+  async saveTagGroups(list: TagGroup[]): Promise<void> {
+    await this.put('tagGroups', list);
+  }
+
+  /** Deletes a group; its tags stay, in no group. */
+  async deleteTagGroup(g: TagGroup): Promise<void> {
+    await this.put('tags', this.tags.filter((t) => t.groupId === g.id).map((t) => ({ ...t, groupId: '' })));
+    await this.remove('tagGroups', [g]);
+  }
+
+  // ---- saved copies ------------------------------------------------------
+
+  copiesFor(resourceId: string): Copy[] {
+    return this.copiesByResource.get(resourceId) ?? [];
+  }
+
+  /** Keeps a saved copy on this device; sync takes it to the data repo. */
+  async addCopy(resourceId: string, file: Blob, meta: Pick<Copy, 'name' | 'type' | 'ext'> & Partial<Pick<Copy, 'savedAt' | 'pageUrl'>>): Promise<Copy> {
+    const now = nowIso();
+    const copy: Copy = { id: newId(), createdAt: now, updatedAt: now, resourceId, size: file.size, via: 'upload', ...meta };
+    await db.putBlob(copy.id, file);
+    await this.put('copies', [copy]);
+    return copy;
+  }
+
+  async deleteCopy(c: Copy): Promise<void> {
+    await this.remove('copies', [c]);
+    await db.deleteBlob(c.id);
   }
 
   async saveSettings(patch: Partial<Settings>): Promise<void> {

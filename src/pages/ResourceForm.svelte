@@ -3,14 +3,17 @@
   import FormatMark from '../components/FormatMark.svelte';
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
+  import TagPicker from '../components/TagPicker.svelte';
+  import { COPY_MAX_BYTES, extOf, formatSize, readSavedPage, typeFor } from '../lib/copies';
+  import { makeNote } from '../lib/notes';
   import { cleanUrl, displayTitle, FORMATS, formatOf, isWebUrl, sourceOf } from '../lib/links';
   import { guessProduct } from '../lib/products';
   import { router } from '../lib/router.svelte';
-  import { makeResource, releaseSuggestions, releasesInUse, STATUSES, tagsInUse, topicByName, withStatus } from '../lib/resources';
+  import { makeResource, releaseSuggestions, releasesInUse, STATUSES, topicByName, withStatus } from '../lib/resources';
   import { store } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import type { Resource, Status, Topic } from '../lib/types';
-  import { normalize, splitList } from '../lib/util';
+  import { normalize } from '../lib/util';
 
   // Adding a resource, or changing one (id given). New ones can arrive with
   // ?url=…&title=…&product=… already filled in.
@@ -29,13 +32,18 @@
   let topicIds = $state<string[]>(existing?.topicIds ?? []);
   let newTopics = $state<string[]>([]);
   let topicInput = $state('');
-  let tagsText = $state((existing?.tags ?? []).join(', '));
+  let tagIds = $state<string[]>(existing?.tagIds ?? []);
   let status = $state<Status>(existing?.status ?? 'to-read');
   let statusTouched = $state(!!existing);
   let starred = $state(existing?.starred ?? false);
   let release = $state(existing?.release ?? '');
   let summary = $state(existing?.summary ?? '');
-  let notes = $state(existing?.notes ?? '');
+  /** A new resource's first note ("My notes"). Existing resources have their notes on their page. */
+  let notes = $state('');
+  /** A saved page chosen with "From a saved page": kept as the new resource's first copy. */
+  let savedFile = $state<File | null>(null);
+  let savedMeta = $state<{ savedAt?: string; pageUrl?: string }>({});
+  let fileInput: HTMLInputElement | undefined = $state();
   let access = $state(existing?.access ?? '');
   let allowDuplicate = $state(false);
   let error = $state('');
@@ -47,8 +55,7 @@
   const chosenStatus = $derived<Status>(statusTouched ? status : chosenProduct ? 'to-read' : 'inbox');
   const topics = $derived(chosenProduct ? store.topicsOf(chosenProduct) : []);
   const duplicate = $derived(valid ? store.duplicateOf(cleaned, id) : undefined);
-  const tags = $derived(splitList(tagsText));
-  const suggestedTags = $derived(tagsInUse(store.resources).filter((t) => !tags.some((x) => normalize(x) === normalize(t))).slice(0, 12));
+
   const releases = $derived([...new Set([...releaseSuggestions(), ...releasesInUse(store.resources)])]);
 
   function chooseProduct(value: string) {
@@ -73,8 +80,18 @@
     topicInput = '';
   }
 
-  function addTag(t: string) {
-    tagsText = [...tags, t].join(', ');
+  /** A page saved with SingleFile knows its address and title: fill them in, and keep the file. */
+  async function fromSavedPage(e: Event) {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (fileInput) fileInput.value = '';
+    if (!file) return;
+    if (file.size > COPY_MAX_BYTES) return void (error = 'That file is over 50 MB, too big to keep here.');
+    const page = typeFor(file.name, file.type) === 'text/html' ? readSavedPage(await file.text()) : {};
+    if (page.url) url = page.url;
+    if (page.title && !title.trim()) title = page.title;
+    savedFile = file;
+    savedMeta = { savedAt: page.savedAt, pageUrl: page.url };
+    if (!page.url) error = 'This file doesn’t say which page it was saved from: enter the address above.';
   }
 
   /** The record to save, and any topics it needs that don't exist yet. */
@@ -99,16 +116,15 @@
       productId: product,
       alsoProductIds: alsoIds.filter((x) => x && x !== product),
       topicIds: ids,
-      tags,
+      tagIds,
       starred,
       release: release.trim(),
       summary: summary.trim(),
-      notes: notes.trim(),
       access: access.trim(),
     };
     if (!existing) return { record: makeResource({ ...fields, status: chosenStatus, addedVia: 'app' }), made };
     const record: Resource = { ...withStatus(existing, chosenStatus), url: fields.url, title: fields.title, productId: product };
-    const optional = { alsoProductIds: fields.alsoProductIds, topicIds: fields.topicIds, tags: fields.tags, release: fields.release, summary: fields.summary, notes: fields.notes, access: fields.access };
+    const optional = { alsoProductIds: fields.alsoProductIds, topicIds: fields.topicIds, tagIds: fields.tagIds, release: fields.release, summary: fields.summary, access: fields.access };
     for (const [key, value] of Object.entries(optional)) {
       const empty = Array.isArray(value) ? value.length === 0 : !value;
       if (empty) delete (record as unknown as Record<string, unknown>)[key];
@@ -126,9 +142,15 @@
     if (duplicate && !allowDuplicate) return void (error = 'This page is already in your library. Tick “Add it again” to keep both.');
     const { record, made } = build();
     await store.saveResources([record], made);
+    if (!existing && notes.trim()) await store.saveNote(makeNote({ kindId: 'my-notes', body: notes, resourceIds: [record.id] }));
+    if (!existing && savedFile) {
+      await store.addCopy(record.id, savedFile, { name: savedFile.name, type: typeFor(savedFile.name, savedFile.type), ext: extOf(savedFile.name), ...savedMeta });
+      savedFile = null;
+    }
     if (another) {
       toasts.show(`Added “${displayTitle(record)}”.`);
       url = title = summary = notes = access = '';
+      tagIds = [];
       newTopics = [];
       topicIds = [];
       starred = false;
@@ -151,6 +173,19 @@
   <div class="card empty">This resource was deleted. <a href="#/library">Go to the library</a></div>
 {:else}
   <form class="stack" onsubmit={(e) => save(e)}>
+    {#if !existing}
+      <section class="card saved">
+        {#if savedFile}
+          <span class="ico"><Icon name="archive" size={18} /></span>
+          <p class="m0 small grow"><strong>{savedFile.name}</strong> ({formatSize(savedFile.size)}) will be kept as the saved copy.</p>
+          <button type="button" class="btn small ghost" onclick={() => (savedFile = null)}>Remove</button>
+        {:else}
+          <p class="m0 small grow">Saved the page with SingleFile? Start from the file: its address and title are filled in and the file is kept as a copy.</p>
+          <button type="button" class="btn small" onclick={() => fileInput?.click()}><Icon name="upload" size={16} />From a saved page</button>
+        {/if}
+        <input bind:this={fileInput} type="file" accept=".html,.htm,text/html" hidden onchange={fromSavedPage} />
+      </section>
+    {/if}
     <section class="card stack">
       <label class="field">
         <span>Address</span>
@@ -224,13 +259,11 @@
         </label>
       </div>
       <label class="check"><input type="checkbox" bind:checked={starred} />Star it (important)</label>
-      <label class="field">
-        <span>Tags (separated by commas)</span>
-        <input bind:value={tagsText} placeholder="e.g. cert: Data Cloud Consultant, hands-on" />
-      </label>
-      {#if suggestedTags.length}
-        <div class="chips">{#each suggestedTags as t (t)}<button type="button" class="chip" onclick={() => addTag(t)}>+ {t}</button>{/each}</div>
-      {/if}
+    </section>
+
+    <section class="card stack">
+      <h2 class="m0">Tags</h2>
+      <TagPicker bind:selected={tagIds} />
     </section>
 
     <section class="card stack">
@@ -238,10 +271,12 @@
         <span>Summary (optional)</span>
         <textarea bind:value={summary} rows="3" placeholder="What it covers, in a sentence or two"></textarea>
       </label>
-      <label class="field">
-        <span>Notes (optional)</span>
-        <textarea bind:value={notes} rows="3"></textarea>
-      </label>
+      {#if !existing}
+        <label class="field">
+          <span>A first note (optional, Markdown)</span>
+          <textarea bind:value={notes} rows="3" placeholder="Saved as “My notes”; add more notes on the resource's page"></textarea>
+        </label>
+      {/if}
       {#if access}
         <label class="field">
           <span>Couldn't be opened because</span>
@@ -270,6 +305,30 @@
 
   .add-topic {
     flex-wrap: nowrap;
+  }
+
+  .saved {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .grow {
+    flex: 1;
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+  }
+
+  .ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ok-soft);
+    color: var(--ok);
   }
 
   .dup {

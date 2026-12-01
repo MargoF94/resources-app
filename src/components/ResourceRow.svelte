@@ -14,6 +14,8 @@
   const product = $derived(store.product(r.productId));
   const topicNames = $derived((r.topicIds ?? []).map((id) => store.topicsById.get(id)?.name).filter(Boolean) as string[]);
   const meta = $derived([...topicNames, sourceOf(r.url)].filter(Boolean).join(' · '));
+  const noteCount = $derived(store.notesFor(r.id).length);
+  const copyCount = $derived(store.copiesFor(r.id).length);
 </script>
 
 <div class="rrow">
@@ -22,6 +24,9 @@
     <span class="meta">
       <FormatMark url={r.url} />
       {#if showStatus}<StatusChip status={r.status} />{/if}
+      {#if r.broken}<span class="ind bad" title="Link broken"><Icon name="broken" size={14} /></span>{/if}
+      {#if noteCount}<span class="ind" title="{noteCount} note{noteCount === 1 ? '' : 's'}"><Icon name="note" size={14} />{noteCount}</span>{/if}
+      {#if copyCount}<span class="ind" title="Saved copy"><Icon name="archive" size={14} /></span>{/if}
       <span class="where">{meta}</span>
     </span>
     {#if r.access}<span class="warn"><Icon name="lock" size={13} />Couldn't open: {r.access}</span>{/if}
@@ -75,6 +80,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .ind {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.78rem;
+    color: var(--text-2);
+    flex: none;
+  }
+
+  .ind.bad {
+    color: var(--danger);
   }
 
   .warn {

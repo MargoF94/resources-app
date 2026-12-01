@@ -47,11 +47,15 @@ export interface Resource extends BaseRecord {
   alsoProductIds?: string[];
   /** Topics of the main product. */
   topicIds?: string[];
+  /** Tags by id (see Tag). */
+  tagIds?: string[];
+  /** Tags typed as words before tags became their own records; moved to tagIds when the app opens. */
   tags?: string[];
   starred?: boolean;
   /** The Salesforce release it describes ("Winter '27"). */
   release?: string;
   summary?: string;
+  /** The notes box from before Markdown notes; becomes a "My notes" note when the app opens. */
   notes?: string;
   /** Why the page couldn't be opened when it was added ("Needs Google sign-in"). */
   access?: string;
@@ -61,6 +65,57 @@ export interface Resource extends BaseRecord {
   /** YYYY-MM-DD: first moved to Reading, and to Read. */
   startedOn?: string;
   finishedOn?: string;
+  /** The weekly link check's last answer, when the link didn't work. */
+  broken?: { on: string; status: number };
+}
+
+/** A kind of note: AI summary, My notes, Key points, or your own. */
+export interface NoteKind extends BaseRecord {
+  name: string;
+  order: number;
+}
+
+/** A Markdown note, linked to one or more resources. */
+export interface Note extends BaseRecord {
+  kindId: string;
+  /** Empty: the first line of the body is shown instead. */
+  title: string;
+  /** Markdown. */
+  body: string;
+  resourceIds: string[];
+  tagIds?: string[];
+}
+
+export const TAG_COLORS = ['blue', 'green', 'orange', 'pink', 'purple', 'teal', 'red', 'grey'] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+
+export interface TagGroup extends BaseRecord {
+  name: string;
+  order: number;
+}
+
+export interface Tag extends BaseRecord {
+  name: string;
+  color: TagColor;
+  /** '' = not in a group. */
+  groupId: string;
+  order: number;
+}
+
+/** A saved copy of a resource: a page saved as HTML, a PDF, or any file. Its bytes are in copies/. */
+export interface Copy extends BaseRecord {
+  resourceId: string;
+  /** The file's name as uploaded. */
+  name: string;
+  /** Media type ("text/html"). */
+  type: string;
+  size: number;
+  ext: string;
+  /** When the page was saved (from SingleFile's note in the file), if known. */
+  savedAt?: string;
+  /** The address the page was saved from, if the file says. */
+  pageUrl?: string;
+  via: 'upload' | 'save-a-copy';
 }
 
 export type ThemeKey = 'system' | 'light' | 'dark';
@@ -75,8 +130,13 @@ export interface Collections {
   topics: Topic[];
   resources: Resource[];
   settings: Settings[];
+  notes: Note[];
+  noteKinds: NoteKind[];
+  tags: Tag[];
+  tagGroups: TagGroup[];
+  copies: Copy[];
 }
 
 export type CollectionName = keyof Collections;
 
-export const COLLECTION_NAMES: CollectionName[] = ['products', 'topics', 'resources', 'settings'];
+export const COLLECTION_NAMES: CollectionName[] = ['products', 'topics', 'resources', 'settings', 'notes', 'noteKinds', 'tags', 'tagGroups', 'copies'];

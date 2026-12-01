@@ -8,6 +8,10 @@
   import { toasts } from './lib/toast.svelte';
   import { savePref } from './lib/util';
   import BatchAdd from './pages/BatchAdd.svelte';
+  import CopyViewer from './pages/CopyViewer.svelte';
+  import NoteForm from './pages/NoteForm.svelte';
+  import Notes from './pages/Notes.svelte';
+  import Tags from './pages/Tags.svelte';
   import Home from './pages/Home.svelte';
   import Inbox from './pages/Inbox.svelte';
   import Library from './pages/Library.svelte';
@@ -44,7 +48,12 @@
     { href: '#/library', icon: 'library', label: 'Library', match: (s: string[]) => s[0] === 'library' || s[0] === 'r' },
     { href: '#/add', icon: 'plus', label: 'Add', match: (s: string[]) => s[0] === 'add' },
     { href: '#/inbox', icon: 'inbox', label: 'Inbox', match: (s: string[]) => s[0] === 'inbox' },
+    { href: '#/notes', icon: 'note', label: 'Notes', match: (s: string[]) => s[0] === 'notes' },
+  ];
+  // Phones reach these from Settings (and from the pages that use them); the sidebar lists them.
+  const MORE = [
     { href: '#/products', icon: 'layers', label: 'Products', match: (s: string[]) => s[0] === 'products' },
+    { href: '#/tags', icon: 'tag', label: 'Tags', match: (s: string[]) => s[0] === 'tags' },
   ];
   const SETTINGS = { href: '#/settings', icon: 'settings', label: 'Settings', match: (s: string[]) => s[0] === 'settings' };
 </script>
@@ -52,7 +61,7 @@
 <div class="shell">
   <nav class="side" aria-label="Main">
     <a class="brand" href="#/"><Icon name="library" size={22} /> Resource Log</a>
-    {#each [...NAV, SETTINGS] as n (n.href)}
+    {#each [...NAV, ...MORE, SETTINGS] as n (n.href)}
       <a href={n.href} class:active={n.match(seg)} aria-current={n.match(seg) ? 'page' : undefined}>
         <Icon name={n.icon} />
         {n.label}
@@ -92,6 +101,14 @@
       {#key seg[1]}<ResourceForm id={seg[1]} />{/key}
     {:else if seg[0] === 'r' && seg[1]}
       {#key seg[1]}<ResourcePage id={seg[1]} />{/key}
+    {:else if seg[0] === 'notes' && seg[1]}
+      {#key seg[1] + router.route.query.toString()}<NoteForm id={seg[1] === 'new' ? undefined : seg[1]} />{/key}
+    {:else if seg[0] === 'notes'}
+      <Notes />
+    {:else if seg[0] === 'tags'}
+      <Tags />
+    {:else if seg[0] === 'copy' && seg[1]}
+      {#key seg[1]}<CopyViewer id={seg[1]} />{/key}
     {:else if seg[0] === 'products' && seg[1]}
       {#key seg[1]}<ProductForm id={seg[1] === 'new' ? undefined : seg[1]} />{/key}
     {:else if seg[0] === 'products'}

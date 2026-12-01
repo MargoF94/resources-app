@@ -1,20 +1,24 @@
 // Merging, and the layout of the private data repo:
-//   library.json                  products, topics, settings
+//   library.json                  products, topics, tags, tag groups, note kinds, settings
 //   resources/<product>.json      the resources whose main product it is
 //   resources/unsorted.json       resources without a product yet
+//   notes.json                    Markdown notes
+//   copies.json                   the list of saved copies (the files themselves: copies/<resource>/)
 // Records are written one per line with sorted keys, so git diffs show exactly
 // which records changed and a file's text (and git sha) only changes with its data.
 import { APP_ID, COLLECTION_NAMES, SCHEMA, type BaseRecord, type CollectionName, type Collections } from './types';
 
 export const MAIN_PATH = 'library.json';
+export const NOTES_PATH = 'notes.json';
+export const COPIES_PATH = 'copies.json';
 const RESOURCE_FILE = /^resources\/[A-Za-z0-9_-]+\.json$/;
 
 export function isDataPath(path: string): boolean {
-  return path === MAIN_PATH || RESOURCE_FILE.test(path);
+  return path === MAIN_PATH || path === NOTES_PATH || path === COPIES_PATH || RESOURCE_FILE.test(path);
 }
 
 export function emptyCollections(): Collections {
-  return { products: [], topics: [], resources: [], settings: [] };
+  return { products: [], topics: [], resources: [], settings: [], notes: [], noteKinds: [], tags: [], tagGroups: [], copies: [] };
 }
 
 const byId = (x: BaseRecord, y: BaseRecord) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
@@ -67,11 +71,17 @@ const safe = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, '_');
 /** The file a resource is kept in: its main product's, or the unsorted one. */
 export const resourcePath = (productId: string) => `resources/${productId ? safe(productId) : 'unsorted'}.json`;
 
+/** Where a saved copy's bytes go in the data repo. */
+export const copyPath = (resourceId: string, id: string, ext: string) =>
+  `copies/${safe(resourceId)}/${safe(id)}${ext ? '.' + ext.replace(/[^A-Za-z0-9]/g, '').toLowerCase() : ''}`;
+
 /** Every file the data repo should hold for these collections, path → text. */
 export function toFiles(c: Collections): Map<string, string> {
   const header = { app: APP_ID, schema: SCHEMA };
   const files = new Map<string, string>();
-  files.set(MAIN_PATH, serialize(header, { products: c.products, topics: c.topics, settings: c.settings }));
+  files.set(MAIN_PATH, serialize(header, { products: c.products, topics: c.topics, settings: c.settings, tags: c.tags, tagGroups: c.tagGroups, noteKinds: c.noteKinds }));
+  if (c.notes.length) files.set(NOTES_PATH, serialize(header, { notes: c.notes }));
+  if (c.copies.length) files.set(COPIES_PATH, serialize(header, { copies: c.copies }));
   const groups = new Map<string, BaseRecord[]>();
   for (const r of c.resources) {
     const path = resourcePath(r.productId);

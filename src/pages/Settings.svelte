@@ -57,7 +57,7 @@
   }
 
   function exportCsv() {
-    downloadText(`resources-${today()}.csv`, resourcesCsv(store.resources, store.productsById, store.topicsById), 'text/csv');
+    downloadText(`resources-${today()}.csv`, resourcesCsv(store.resources, store.productsById, store.topicsById, store.tagsById), 'text/csv');
   }
 
   let fileInput: HTMLInputElement | undefined = $state();
@@ -118,6 +118,15 @@
         </ol>
       </details>
     {/if}
+  </section>
+
+  <section class="card stack">
+    <h2 class="m0">Organise</h2>
+    <div class="row">
+      <a class="btn" href="#/products"><Icon name="layers" size={18} />Products and topics</a>
+      <a class="btn" href="#/tags"><Icon name="tag" size={18} />Tags</a>
+      <a class="btn" href="#/notes"><Icon name="note" size={18} />Kinds of notes</a>
+    </div>
   </section>
 
   <section class="card stack">

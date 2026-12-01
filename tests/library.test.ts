@@ -61,6 +61,7 @@ describe('new resources', () => {
     expect(r.title).toBe('T');
     expect(r.alsoProductIds).toEqual(['fin']);
     expect('summary' in r).toBe(false);
+    expect(makeResource({ url: 'https://x.com', tagIds: ['a', 'a', 'b'], addedVia: 'app' }, NOW).tagIds).toEqual(['a', 'b']);
   });
 
   test('status changes keep their dates', () => {
@@ -87,8 +88,8 @@ describe('new resources', () => {
 describe('finding and sorting', () => {
   const topics = new Map<string, Topic>();
   const list = [
-    res('a', { productId: 'data-360', title: 'Identity rules', tags: ['hands-on'], status: 'reading' }),
-    res('b', { productId: 'agentforce', alsoProductIds: ['data-360'], title: 'Grounding agents', starred: true }),
+    res('a', { productId: 'data-360', title: 'Identity rules', tagIds: ['t-hands', 't-cert'], status: 'reading' }),
+    res('b', { productId: 'agentforce', alsoProductIds: ['data-360'], title: 'Grounding agents', starred: true, tagIds: ['t-cert'] }),
     res('c', { title: 'Unsorted thing', status: 'inbox', createdAt: '2026-12-02T00:00:00.000Z' }),
     res('d', { productId: 'slack', status: 'read', deleted: true }),
   ];
@@ -98,7 +99,8 @@ describe('finding and sorting', () => {
     expect(find({ product: 'data-360' })).toEqual(['a', 'b']);
     expect(find({ product: 'none' })).toEqual(['c']);
     expect(find({ status: 'open' })).toEqual(['a', 'b', 'c']);
-    expect(find({ tag: 'Hands-On' })).toEqual(['a']);
+    expect(find({ tags: ['t-hands', 't-cert'] })).toEqual(['a']);
+    expect(find({ tags: ['t-hands', 't-cert'], tagMode: 'any' })).toEqual(['a', 'b']);
     expect(find({ starred: true })).toEqual(['b']);
     expect(find({ q: 'data cloud grounding' })).toEqual(['b']);
   });
@@ -160,5 +162,39 @@ describe('short product names', () => {
     expect(productShort({ name: 'Tableau' })).toBe('TAB');
     expect(productShort({ name: 'Customer 360 Platform' })).toBe('C360P');
     expect(productShort({ name: 'Data 360', short: '  ' })).toBe('D360');
+  });
+});
+
+describe('notes, tags and saved pages', () => {
+  test('tag words and the old notes box are carried over once', async () => {
+    const { carryOver, tagIdFor } = await import('../src/lib/notes');
+    const r1 = res('a', { tags: ['Hands-on', 'cert'], notes: 'old notes' });
+    const r2 = res('b', { tags: ['hands-on'] });
+    const out = carryOver({ resources: [r1, r2], tags: [], notes: [] });
+    expect(out.tags.map((t) => t.id)).toEqual([tagIdFor('Hands-on'), tagIdFor('cert')]);
+    expect(out.resources.map((r) => [r.tagIds, 'tags' in r, 'notes' in r])).toEqual([
+      [[tagIdFor('hands-on'), tagIdFor('cert')], false, false],
+      [[tagIdFor('hands-on')], false, false],
+    ]);
+    expect(out.notes).toMatchObject([{ id: 'note-a', kindId: 'my-notes', body: 'old notes', resourceIds: ['a'] }]);
+    // Run again on the result: nothing left to do.
+    const again = carryOver({ resources: out.resources, tags: out.tags, notes: out.notes });
+    expect([again.resources.length, again.tags.length, again.notes.length]).toEqual([0, 0, 0]);
+  });
+
+  test('tag groups, matching tags, note titles', async () => {
+    const { groupTags, hasTags, noteTitle } = await import('../src/lib/notes');
+    const tag = (id: string, groupId: string, order: number) => ({ id, createdAt: T, updatedAt: T, name: id, color: 'grey' as const, groupId, order });
+    const groups = [{ id: 'g2', createdAt: T, updatedAt: T, name: 'Level', order: 1 }, { id: 'g1', createdAt: T, updatedAt: T, name: 'Cert', order: 0 }];
+    const out = groupTags([tag('b', 'g1', 1), tag('a', 'g1', 0), tag('c', '', 0), tag('d', 'gone', 0)], groups);
+    expect(out.map((g) => [g.group?.name ?? 'Other', g.tags.map((t) => t.id)])).toEqual([['Cert', ['a', 'b']], ['Level', []], ['Other', ['c', 'd']]]);
+    expect([hasTags(['a', 'b'], ['a', 'c'], 'all'), hasTags(['a', 'b'], ['a', 'c'], 'any'), hasTags(undefined, [], 'all')]).toEqual([false, true, true]);
+    expect(noteTitle({ title: '', body: '\n## **Key** points of [Data 360](https://x)\nmore' })).toBe('Key points of Data 360');
+  });
+
+  test('a page saved with SingleFile says where and when', async () => {
+    const { readSavedPage } = await import('../src/lib/copies');
+    const html = '<!DOCTYPE html> <html lang=en><!--\n Page saved with SingleFile \n url: https://datacloud.hubs.vidyard.com/watch/abc \n saved date: Tue Dec 01 2026 11:14:54 GMT+0900 (Japan Standard Time)\n--><meta charset=utf-8> <title>TRE &amp; more - Hub</title>';
+    expect(readSavedPage(html)).toEqual({ url: 'https://datacloud.hubs.vidyard.com/watch/abc', savedAt: '2026-12-01T02:14:54.000Z', title: 'TRE & more - Hub' });
   });
 });
