@@ -31,6 +31,8 @@ export interface LinkEntry {
   aiSummary?: string;
   /** Why the link couldn't be opened ("Needs Google sign-in"). */
   access?: string;
+  /** The resource this one is part of: its address (in the library or earlier in the list), its title, or its id. */
+  parent?: string;
 }
 
 export interface AddReport {
@@ -41,6 +43,8 @@ export interface AddReport {
   notes: Note[];
   /** Product names that matched no product (those links went to the Inbox, unsorted). */
   unknownProducts: string[];
+  /** Parents that matched no resource (those links were added on their own). */
+  unknownParents: string[];
   /** Links whose product was guessed rather than given. */
   guessed: Resource[];
 }
@@ -50,7 +54,16 @@ export function addLinks(c: Collections, entries: LinkEntry[], now = new Date())
   const topics = [...c.topics];
   const keys = keyIndex(c.resources);
   const tags = [...c.tags];
-  const report: AddReport = { added: [], skipped: [], madeTopics: [], madeTags: [], notes: [], unknownProducts: [], guessed: [] };
+  const report: AddReport = { added: [], skipped: [], madeTopics: [], madeTags: [], notes: [], unknownProducts: [], unknownParents: [], guessed: [] };
+  const findParent = (ref: string): Resource | undefined => {
+    const live = [...c.resources.filter((r) => !r.deleted), ...report.added];
+    const url = cleanUrl(ref);
+    return (
+      live.find((r) => r.id === ref) ??
+      (isWebUrl(url) ? keys.get(urlKey(url)) : undefined) ??
+      live.find((r) => r.title && normalize(r.title) === normalize(ref))
+    );
+  };
   const tagFor = (name: string): string => {
     const found = tags.find((t) => !t.deleted && normalize(t.name) === normalize(name));
     if (found) return found.id;
@@ -115,6 +128,11 @@ export function addLinks(c: Collections, entries: LinkEntry[], now = new Date())
       },
       now,
     );
+    if (entry.parent?.trim()) {
+      const p = findParent(entry.parent.trim());
+      if (p) r.parentId = p.id;
+      else if (!report.unknownParents.includes(entry.parent)) report.unknownParents.push(entry.parent);
+    }
     keys.set(urlKey(url), r);
     report.added.push(r);
     if (entry.aiSummary?.trim()) report.notes.push(makeNote({ kindId: 'ai-summary', body: entry.aiSummary.trim(), resourceIds: [r.id] }, now));

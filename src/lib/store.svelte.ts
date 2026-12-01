@@ -6,6 +6,7 @@ import { emptyCollections, mergeCollections } from './merge';
 import { carryOver, SEED_NOTE_KINDS } from './notes';
 import { SEED_PRODUCTS } from './products';
 import { keyIndex, withStatus } from './resources';
+import { childrenByParent } from './tree';
 import { COLLECTION_NAMES } from './types';
 import type { BaseRecord, CollectionName, Collections, Copy, LinkCheck, Note, NoteKind, Product, Resource, Settings, Status, Tag, TagGroup, Topic } from './types';
 import { collator, newId, nowIso } from './util';
@@ -39,6 +40,8 @@ class Store {
   topicsByProduct = $derived(groupBy(this.topics, (t) => t.productId));
   resources = $derived(live(this.data.resources));
   resourcesById = $derived(byId(this.data.resources));
+  /** Each parent's children. */
+  children = $derived(childrenByParent(this.resources));
   /** Resources by the key of their address, to spot duplicates. */
   byKey = $derived(keyIndex(this.data.resources));
   settings = $derived<Settings>(this.data.settings.find((s) => s.id === 'settings' && !s.deleted) ?? DEFAULT_SETTINGS);
@@ -196,8 +199,29 @@ class Store {
     await this.put('resources', [r.starred ? rest : { ...rest, starred: true }]);
   }
 
+  /** Deletes a resource; its children stay, on their own (or under its own parent). */
   async deleteResource(r: Resource): Promise<void> {
+    const kids = this.childrenOf(r.id).map((c) => {
+      const { parentId: _old, ...rest } = c;
+      return r.parentId ? { ...rest, parentId: r.parentId } : rest;
+    });
+    await this.put('resources', kids);
     await this.remove('resources', [r]);
+  }
+
+  childrenOf(id: string): Resource[] {
+    return this.children.get(id) ?? [];
+  }
+
+  /** Puts resources under a parent, or (parentId '') on their own. */
+  async setParent(list: Resource[], parentId: string): Promise<void> {
+    await this.put(
+      'resources',
+      list.map((r) => {
+        const { parentId: _old, ...rest } = r;
+        return parentId ? { ...rest, parentId } : rest;
+      }),
+    );
   }
 
   async saveProduct(p: Product): Promise<void> {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
-  import ResourceRow from '../components/ResourceRow.svelte';
+  import ResourceTree from '../components/ResourceTree.svelte';
+  import { buildTree } from '../lib/tree';
   import { router } from '../lib/router.svelte';
   import { productIdsOf, sortResources } from '../lib/resources';
   import { store } from '../lib/store.svelte';
@@ -64,18 +65,14 @@
   {#if reading.length}
     <section>
       <div class="section-head"><h2>Reading now</h2><a href="#/library?status=reading">All</a></div>
-      <ul class="list card flush">
-        {#each reading.slice(0, 6) as r (r.id)}<li><ResourceRow {r} showStatus={false} /></li>{/each}
-      </ul>
+      <div class="card flush"><ResourceTree rows={buildTree(reading.slice(0, 6))} showStatus={false} /></div>
     </section>
   {/if}
 
   {#if starred.length}
     <section>
       <div class="section-head"><h2>Starred, to read</h2><a href="#/library?starred=1&status=to-read">All</a></div>
-      <ul class="list card flush">
-        {#each starred as r (r.id)}<li><ResourceRow {r} showStatus={false} /></li>{/each}
-      </ul>
+      <div class="card flush"><ResourceTree rows={buildTree(starred)} showStatus={false} /></div>
     </section>
   {/if}
 
@@ -106,9 +103,7 @@
   {#if recent.length}
     <section>
       <div class="section-head"><h2>Recently added</h2><a href="#/library">Library</a></div>
-      <ul class="list card flush">
-        {#each recent as r (r.id)}<li><ResourceRow {r} /></li>{/each}
-      </ul>
+      <div class="card flush"><ResourceTree rows={buildTree(recent)} /></div>
     </section>
   {/if}
 </div>

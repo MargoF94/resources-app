@@ -1,7 +1,8 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
-  import ResourceRow from '../components/ResourceRow.svelte';
+  import ResourceTree from '../components/ResourceTree.svelte';
+  import { buildTree } from '../lib/tree';
   import TagChip from '../components/TagChip.svelte';
   import { groupTags } from '../lib/notes';
   import { FORMATS, formatOf, sourceOf, type Format } from '../lib/links';
@@ -163,9 +164,7 @@
   </div>
 
   {#if results.length}
-    <ul class="list card flush">
-      {#each results.slice(0, shown) as r (r.id)}<li><ResourceRow {r} /></li>{/each}
-    </ul>
+    <div class="card flush"><ResourceTree rows={buildTree(results.slice(0, shown))} /></div>
     {#if results.length > shown}
       <button type="button" class="btn" onclick={() => (shown += 200)}>Show {Math.min(200, results.length - shown)} more</button>
     {/if}

@@ -3,6 +3,9 @@
   import FormatMark from '../components/FormatMark.svelte';
   import Icon from '../components/Icon.svelte';
   import NoteCard from '../components/NoteCard.svelte';
+  import ResourcePicker from '../components/ResourcePicker.svelte';
+  import ResourceTree from '../components/ResourceTree.svelte';
+  import { ancestorsOf, buildTree, canBeParent, descendantsOf, progressOf } from '../lib/tree';
   import StatusPicker from '../components/StatusPicker.svelte';
   import TagChip from '../components/TagChip.svelte';
   import { noteTitle } from '../lib/notes';
@@ -11,7 +14,7 @@
   import { STATUS_LABEL } from '../lib/resources';
   import { store } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
-  import type { Status } from '../lib/types';
+  import type { Resource, Status } from '../lib/types';
   import { formatDate, normalize } from '../lib/util';
 
   let { id }: { id: string } = $props();
@@ -28,6 +31,17 @@
   const notes = $derived(store.notesFor(id));
   const copies = $derived(store.copiesFor(id));
   const broken = $derived(r ? store.brokenFor(r) : undefined);
+
+  // Parent and children.
+  const parents = $derived(r ? ancestorsOf(r, store.resourcesById).reverse() : []);
+  const childTree = $derived(buildTree(r ? [...descendantsOf(r.id, store.children)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : []));
+  const progress = $derived(r ? progressOf(r.id, store.children) : { done: 0, all: 0 });
+  let adding = $state(false);
+  async function adopt(child: Resource) {
+    if (!r) return;
+    await store.setParent([child], r.id);
+    toasts.show(`“${displayTitle(child).slice(0, 40)}” is now a child of this one.`);
+  }
 
   // Linking a note that's already written (on other resources) to this one too.
   let linking = $state(false);
@@ -68,7 +82,8 @@
   }
 
   async function remove() {
-    if (!r || !confirm(`Delete “${displayTitle(r)}”? It is removed from every device.`)) return;
+    const kids = r ? store.childrenOf(r.id).length : 0;
+    if (!r || !confirm(`Delete “${displayTitle(r)}”? It is removed from every device.${kids ? ` Its ${kids === 1 ? 'child stays' : `${kids} children stay`}, on ${kids === 1 ? 'its' : 'their'} own.` : ''}`)) return;
     await store.deleteResource(r);
     toasts.show('Deleted.');
     router.back('/library');
@@ -88,6 +103,12 @@
 
   <div class="stack">
     <header class="stack head">
+      {#if parents.length}
+        <nav class="crumbs small" aria-label="Part of">
+          <Icon name="up" size={14} />Part of
+          {#each parents as p, i (p.id)}{#if i}<span class="muted"> › </span>{/if}<a href="#/r/{p.id}">{displayTitle(p)}</a>{/each}
+        </nav>
+      {/if}
       <div class="row">
         <FormatMark url={r.url} />
         <span class="small muted">{FORMATS[formatOf(r.url)].label} · {sourceOf(r.url)}</span>
@@ -162,6 +183,27 @@
         {/if}
       </dl>
       {#if r.summary}<p class="m0 summary">{r.summary}</p>{/if}
+    </section>
+
+    <section class="stack">
+      <div class="section-head kids-head">
+        <h2>Children{#if progress.all}<span class="small muted count">{progress.done} of {progress.all} done</span>{/if}</h2>
+        <div class="row">
+          <button type="button" class="btn small" onclick={() => (adding = !adding)}><Icon name="link" size={16} />Add existing</button>
+          <a class="btn small" href="#/add/batch?parent={r.id}"><Icon name="clipboard" size={16} />Paste a list</a>
+          <a class="btn small" href="#/add?parent={r.id}{r.productId ? `&product=${r.productId}` : ''}"><Icon name="plus" size={16} />New child</a>
+        </div>
+      </div>
+      {#if adding}
+        <div class="card stack">
+          <ResourcePicker label="Find a resource to put under this one" allow={(x) => x.parentId !== r!.id && canBeParent(x, r!, store.resourcesById)} onpick={adopt} />
+        </div>
+      {/if}
+      {#if childTree.length}
+        <div class="card flush"><ResourceTree rows={childTree} under={r.id} /></div>
+      {:else}
+        <p class="small muted m0">None. Put the parts of this one here: a video's deck and recording, a course's lessons.</p>
+      {/if}
     </section>
 
     <section class="stack">
@@ -257,6 +299,28 @@
   dd {
     margin: 0;
     min-width: 0;
+  }
+
+  .kids-head {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .kids-head .count {
+    margin-left: 0.5em;
+    font-weight: 400;
+  }
+
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3em;
+    color: var(--text-2);
+  }
+
+  .crumbs a {
+    font-weight: 600;
   }
 
   .pickn {

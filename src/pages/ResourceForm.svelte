@@ -3,7 +3,9 @@
   import FormatMark from '../components/FormatMark.svelte';
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
+  import ResourcePicker from '../components/ResourcePicker.svelte';
   import TagPicker from '../components/TagPicker.svelte';
+  import { canBeParent } from '../lib/tree';
   import { COPY_MAX_BYTES, extOf, formatSize, readSavedPage, typeFor } from '../lib/copies';
   import { isMhtml, mhtmlToHtml } from '../lib/mhtml';
   import { makeNote } from '../lib/notes';
@@ -29,6 +31,9 @@
   let productId = $state(existing?.productId ?? query.get('product') ?? '');
   /** Until you choose a product yourself, a new resource takes the one guessed from its title and address. */
   let productTouched = $state(!!existing || !!query.get('product'));
+  /** The resource this one is part of. */
+  let parentId = $state(existing?.parentId ?? query.get('parent') ?? '');
+  const parent = $derived(parentId ? store.resourcesById.get(parentId) : undefined);
   let alsoIds = $state<string[]>(existing?.alsoProductIds ?? []);
   let topicIds = $state<string[]>(existing?.topicIds ?? []);
   let newTopics = $state<string[]>([]);
@@ -52,7 +57,8 @@
   const cleaned = $derived(cleanUrl(url));
   const valid = $derived(isWebUrl(cleaned));
   const guess = $derived(guessProduct(store.products, { url: cleaned, title }));
-  const chosenProduct = $derived(productTouched ? productId : guess);
+  // A new child takes its parent's product, unless you choose another.
+  const chosenProduct = $derived(productTouched ? productId : parent?.productId || guess);
   const chosenStatus = $derived<Status>(statusTouched ? status : chosenProduct ? 'to-read' : 'inbox');
   const topics = $derived(chosenProduct ? store.topicsOf(chosenProduct) : []);
   const duplicate = $derived(valid ? store.duplicateOf(cleaned, id) : undefined);
@@ -129,7 +135,11 @@
       summary: summary.trim(),
       access: access.trim(),
     };
-    if (!existing) return { record: makeResource({ ...fields, status: chosenStatus, addedVia: 'app' }), made };
+    if (!existing) {
+      const record = makeResource({ ...fields, status: chosenStatus, addedVia: 'app' });
+      if (parent) record.parentId = parent.id;
+      return { record, made };
+    }
     const record: Resource = { ...withStatus(existing, chosenStatus), url: fields.url, title: fields.title, productId: product };
     const optional = { alsoProductIds: fields.alsoProductIds, topicIds: fields.topicIds, tagIds: fields.tagIds, release: fields.release, summary: fields.summary, access: fields.access };
     for (const [key, value] of Object.entries(optional)) {
@@ -139,6 +149,8 @@
     }
     if (starred) record.starred = true;
     else delete record.starred;
+    if (parent) record.parentId = parent.id;
+    else delete record.parentId;
     return { record, made };
   }
 
@@ -214,6 +226,23 @@
     </section>
 
     <section class="card stack">
+      {#if parent}
+        <div class="field">
+          <span>Parent</span>
+          <div class="parent">
+            <Icon name="up" size={16} />
+            <a href="#/r/{parent.id}">{displayTitle(parent)}</a>
+            <button type="button" class="btn ghost small" onclick={() => (parentId = '')}>Remove</button>
+          </div>
+        </div>
+      {:else}
+        <ResourcePicker
+          label="Parent (optional): the resource this one is part of"
+          placeholder="Search for the parent"
+          allow={(x) => (existing ? canBeParent(existing, x, store.resourcesById) : true)}
+          onpick={(x) => (parentId = x.id)}
+        />
+      {/if}
       <label class="field">
         <span>Product</span>
         <select value={chosenProduct} onchange={(e) => chooseProduct(e.currentTarget.value)}>
@@ -336,6 +365,22 @@
     justify-content: center;
     background: var(--ok-soft);
     color: var(--ok);
+  }
+
+  .parent {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+
+  .parent a {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   .dup {

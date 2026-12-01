@@ -43,6 +43,8 @@ export interface Resource extends BaseRecord {
   status: Status;
   /** The main product; '' while it isn't sorted. */
   productId: string;
+  /** The resource this one is part of (the video a deck belongs to). */
+  parentId?: string;
   /** Other products it is also about. */
   alsoProductIds?: string[];
   /** Topics of the main product. */

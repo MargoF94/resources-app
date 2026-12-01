@@ -2,6 +2,7 @@
   import FormatMark from '../components/FormatMark.svelte';
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
+  import ResourcePicker from '../components/ResourcePicker.svelte';
   import { displayTitle, parsePasted, urlKey } from '../lib/links';
   import { guessProduct } from '../lib/products';
   import { router } from '../lib/router.svelte';
@@ -17,6 +18,9 @@
   /** "guess", "" (leave unsorted) or a product id for all of them. */
   let productMode = $state('guess');
   let status = $state<Status>('inbox');
+  /** Put them all under this resource (optional). */
+  let parentId = $state(router.route.query.get('parent') ?? '');
+  const parent = $derived(parentId ? store.resourcesById.get(parentId) : undefined);
   /** Per-line choices, by the line's address key. */
   let overrides = $state<Record<string, string>>({});
   let skipped = $state<Record<string, boolean>>({});
@@ -37,7 +41,7 @@
       const key = urlKey(l.url);
       const repeated = seen.has(key);
       seen.add(key);
-      const auto = productMode === 'guess' ? guessProduct(store.products, l) : productMode;
+      const auto = productMode === 'guess' ? (parent?.productId || guessProduct(store.products, l)) : productMode;
       return { key, url: l.url, title: l.title, product: overrides[key] ?? auto, dupOf: store.byKey.get(key), repeated };
     });
   });
@@ -45,7 +49,11 @@
 
   async function addAll() {
     if (!toAdd.length) return;
-    const list = toAdd.map((r) => makeResource({ url: r.url, title: r.title, productId: r.product, status, addedVia: 'batch' }));
+    const list = toAdd.map((r) => {
+      const made = makeResource({ url: r.url, title: r.title, productId: r.product, status, addedVia: 'batch' });
+      if (parent) made.parentId = parent.id;
+      return made;
+    });
     await store.saveResources(list);
     toasts.show(`Added ${plural(list.length, 'link')}.`);
     router.go(status === 'inbox' ? '/inbox' : '/library', true);
@@ -61,6 +69,14 @@
       <textarea bind:value={text} rows="8" placeholder={'One or more per line, for example:\nhttps://help.salesforce.com/s/articleView?id=…\nIdentity resolution guide – https://…\n[Agentforce slides](https://docs.google.com/presentation/d/…)'}></textarea>
     </label>
     <p class="small muted m0">Words on the same line as a link become its title. Links already in your library are left out.</p>
+    {#if parent}
+      <div class="parent small">
+        <Icon name="up" size={16} /><span>All of them under <a href="#/r/{parent.id}">{displayTitle(parent)}</a></span>
+        <button type="button" class="btn ghost small" onclick={() => (parentId = '')}>Remove</button>
+      </div>
+    {:else}
+      <ResourcePicker label="Put them all under a parent (optional)" placeholder="Search for the parent" onpick={(x) => (parentId = x.id)} />
+    {/if}
     <div class="grid-2">
       <label class="field">
         <span>Product</span>
@@ -117,6 +133,20 @@
 </div>
 
 <style>
+  .parent {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+
+  .parent span {
+    flex: 1;
+    min-width: 0;
+  }
+
   .prow {
     display: flex;
     align-items: flex-start;

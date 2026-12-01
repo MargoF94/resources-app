@@ -21,16 +21,22 @@ describe('adding a list of links (as Claude does)', () => {
         { url: 'https://example.com/fin', product: 'Fin', also: ['Agentforce', 'Nope'], status: 'reference', tags: [' cert ', '', 'Cert'], aiSummary: '## Fin\n- setup', notes: 'mine' },
         { url: 'https://example.com/mystery', product: 'Commerce Cloud' },
         { url: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/view', title: 'Repeated in the list' },
+        { url: 'https://example.com/deck', title: 'Deck', parent: 'https://example.com/fin' },
+        { url: 'https://example.com/old-part', parent: 'old' },
+        { url: 'https://example.com/lost', parent: 'nowhere' },
       ],
       NOW,
     );
 
-    expect(report.added.map((r) => [r.productId, r.status])).toEqual([
+    expect(report.added.slice(0, 4).map((r) => [r.productId, r.status])).toEqual([
       ['data-360', 'to-read'],
       ['data-360', 'inbox'],
       ['fin', 'reference'],
       ['', 'inbox'],
     ]);
+    // Under a link earlier in the list (by address), an old one (by title), or nowhere.
+    expect(report.added.slice(4).map((r) => r.parentId)).toEqual([report.added[2].id, 'x', undefined]);
+    expect(report.unknownParents).toEqual(['nowhere']);
     expect(report.guessed.map((r) => r.title)).toEqual(['Identity resolution']);
     expect(report.skipped.map((s) => s.reason)).toEqual(['already in the library as “Old”', 'not a web address', expect.stringMatching(/^already in the library/)]);
     expect(report.unknownProducts).toEqual(['Commerce Cloud']);
@@ -53,7 +59,7 @@ describe('adding a list of links (as Claude does)', () => {
 
     // The starting products are there for a new data repo; the old resource is kept.
     expect(data.products.length).toBe(9);
-    expect(data.resources.length).toBe(5);
+    expect(data.resources.length).toBe(8);
     expect(data.topics.length).toBe(2);
     expect([data.tags.length, data.notes.length, data.noteKinds.length]).toEqual([1, 2, 3]);
   });
