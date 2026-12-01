@@ -200,7 +200,7 @@
         </div>
       {/if}
       {#if childTree.length}
-        <div class="card flush"><ResourceTree rows={childTree} under={r.id} /></div>
+        <div class="card flush"><ResourceTree rows={childTree} under={r.id} full /></div>
       {:else}
         <p class="small muted m0">None yet. Relate the resources that belong with this one: a video's deck and recording, a course's lessons.</p>
       {/if}

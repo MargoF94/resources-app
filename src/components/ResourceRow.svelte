@@ -20,7 +20,8 @@
     open = false,
     ontoggle,
     showParent = true,
-  }: { r: Resource; showStatus?: boolean; depth?: number; shownKids?: number; open?: boolean; ontoggle?: () => void; showParent?: boolean } = $props();
+    full = false,
+  }: { r: Resource; showStatus?: boolean; depth?: number; shownKids?: number; open?: boolean; ontoggle?: () => void; showParent?: boolean; full?: boolean } = $props();
 
   const kids = $derived(store.childrenOf(r.id).length);
   const progress = $derived(kids ? progressOf(r.id, store.children) : null);
@@ -46,7 +47,7 @@
   {/if}
   <a class="main" href="#/r/{r.id}">
     {#if parent}<span class="parent"><Icon name="up" size={12} />Related to {displayTitle(parent)}</span>{/if}
-    <span class="title">{displayTitle(r)}</span>
+    <span class="title" class:full>{displayTitle(r)}</span>
     <span class="meta">
       <FormatMark url={r.url} />
       {#if showStatus}<StatusChip status={r.status} />{/if}
@@ -124,6 +125,13 @@
     .rrow {
       padding-left: calc(14px + var(--depth, 0) * 12px);
     }
+  }
+
+  .title.full {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
   }
 
   .rrow[style*='--depth: 1'] .title,
