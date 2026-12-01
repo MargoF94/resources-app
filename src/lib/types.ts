@@ -15,6 +15,8 @@ export interface BaseRecord {
 /** A Salesforce product (or any other large category): Data 360, Agentforce… */
 export interface Product extends BaseRecord {
   name: string;
+  /** Short name shown in lists ("D360"). Made from the name's initials when left empty. */
+  short?: string;
   /** Other names it goes by, old or new ("Data Cloud"). Found by search and used to sort links. */
   aliases: string[];
   /** Words that point to this product in a page's title or address ("identity resolution"). */

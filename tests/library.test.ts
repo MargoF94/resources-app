@@ -42,6 +42,8 @@ describe('guessing the product', () => {
     expect(findProduct(products, 'data cloud')?.id).toBe('data-360');
     expect(findProduct(products, 'Agentforce')?.id).toBe('agentforce');
     expect(findProduct(products, 'slack')?.id).toBe('slack');
+    expect(findProduct(products, 'D360')?.id).toBe('data-360');
+    expect(findProduct(products, 'mcp')?.id).toBe('marketing-cloud-personalization');
     expect(findProduct(products, 'Nope')).toBeUndefined();
   });
 });
@@ -147,5 +149,16 @@ describe('the data repo', () => {
   test('refuses other files and newer versions', () => {
     expect(() => parseFile('{"app":"study-log"}')).toThrow(/not a Resource Log/);
     expect(() => parseFile('{"app":"resource-log","schema":99}')).toThrow(/newer version/);
+  });
+});
+
+describe('short product names', () => {
+  test('your own, or made from the name', async () => {
+    const { productShort } = await import('../src/lib/products');
+    expect(SEED_PRODUCTS.map(productShort)).toEqual(['D360', 'MCN', 'MCE', 'AGF', 'SLK', 'FIN', 'SFP', 'MCP', 'GEN']);
+    expect(productShort({ name: 'Commerce Cloud' })).toBe('CC');
+    expect(productShort({ name: 'Tableau' })).toBe('TAB');
+    expect(productShort({ name: 'Customer 360 Platform' })).toBe('C360P');
+    expect(productShort({ name: 'Data 360', short: '  ' })).toBe('D360');
   });
 });

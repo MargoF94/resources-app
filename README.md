@@ -12,8 +12,8 @@ resources, your own tags, saved copies of pages, and the Google Calendar schedul
 
 - **Products and topics**: Data 360, Marketing Cloud Next, Marketing Cloud Engagement,
   Agentforce, Slack, Fin, Salesforce Personalization, Marketing Cloud Personalization and
-  General / Cross-product to start with; change, add, reorder or delete them under
-  **Products**. Each has other names (Data Cloud, Interaction Studio…) and keywords that search
+  General / Cross-product to start with, shown in lists by short names (D360, MCN, MCE, AGF,
+  SLK, FIN, SFP, MCP, GEN); change, add, reorder or delete them under **Products**. Each has other names (Data Cloud, Interaction Studio…) and keywords that search
   uses and that sort new links. Topics are made as you go.
 - **Statuses**: Inbox, To read, Reading, Read, Reference, Outdated, Dropped. Star what matters.
 - **Format and source** come from the address: Google Doc / Sheet / Slides, Drive file or folder,
@@ -36,18 +36,19 @@ resources, your own tags, saved copies of pages, and the Google Calendar schedul
 
 ### Adding links through Claude
 
-Send Claude your links (with titles or not). Claude adds them to `resources-data` with
-`scripts/add-links.ts`, then commits and pushes; the app shows them after its next sync. Links
-Claude can't open are still stored, in the Inbox, marked **Couldn't open** with the reason.
+Send Claude your links (or a saved page that lists them). Claude sorts them by product and
+sends back a file; load it with **Settings → Load a backup…** and it is merged into your
+library. Claude never needs access to `resources-data`. Links Claude couldn't open are included,
+marked **Couldn't open** with the reason.
 
 ```sh
-npm run add-links -- ../resources-data links.json --dry-run   # what would be added
-npm run add-links -- ../resources-data links.json             # write the data files
+npm run add-links -- links.json --out sorted.json --dry-run   # what would be added
+npm run add-links -- links.json --out sorted.json             # the file to load in the app
 ```
 
 `links.json` is a list of `{ "url", "title", "product", "also", "topics", "tags", "status",
-"starred", "release", "summary", "notes", "access" }` (only `url` is needed); a `.txt` file of
-pasted links works too. `--fetch` reads missing titles from the pages themselves.
+"starred", "release", "summary", "notes", "access" }` (only `url` is needed; `product` can be a
+name, another name or a short name such as D360); a `.txt` file of pasted links works too.
 
 ## Data
 

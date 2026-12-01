@@ -1,6 +1,12 @@
-// Adds links to a checkout of the private data repo (resources-data), the way the app would.
+// Sorts a list of links the way the app would, into a file you load in the app
+// (Settings → Load a backup…), where it is merged with your library. Claude never needs access
+// to your private data repo.
 //
-//   npm run add-links -- <data-repo-folder> <links.json | links.txt> [--fetch] [--dry-run]
+//   npm run add-links -- <links.json | links.txt> --out <file.json> [--fetch] [--dry-run]
+//   npm run add-links -- <links.json | links.txt> --data <data-repo-folder> [--fetch] [--dry-run]
+//
+// --out writes only the new resources and topics. --data adds them to a checkout of
+// resources-data instead (then commit and push it), leaving out links already there.
 //
 // links.json: an array of { url, title?, product?, also?, topics?, tags?, status?, starred?,
 // release?, summary?, notes?, access? } (see src/lib/addLinks.ts). links.txt: pasted text,
@@ -9,20 +15,25 @@
 //             pages that can't be opened are marked with the reason (needs sign-in, 404…).
 //             Behind a proxy, run with NODE_USE_ENV_PROXY=1 (and NODE_NO_WARNINGS=1 to hush Node).
 // --dry-run   shows what would be added without writing anything.
-// Afterwards, commit and push the data repo; the app picks the links up on its next sync.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { addLinks, type LinkEntry } from '../src/lib/addLinks';
 import { displayTitle, parsePasted } from '../src/lib/links';
-import { emptyCollections, MAIN_PATH, mergeCollections, parseFile, toFiles } from '../src/lib/merge';
+import { emptyCollections, MAIN_PATH, mergeCollections, parseFile, serialize, toFiles } from '../src/lib/merge';
 import { STATUS_LABEL } from '../src/lib/resources';
-import type { Collections } from '../src/lib/types';
+import { APP_ID, SCHEMA, type Collections } from '../src/lib/types';
 
 const args = process.argv.slice(2);
-const flags = new Set(args.filter((a) => a.startsWith('--')));
-const [dataDir, input] = args.filter((a) => !a.startsWith('--'));
-if (!dataDir || !input) {
-  console.error('Usage: npm run add-links -- <data-repo-folder> <links.json | links.txt> [--fetch] [--dry-run]');
+const option = (name: string) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const flags = new Set(args.filter((a) => a === '--fetch' || a === '--dry-run'));
+const input = args[0];
+const outFile = option('--out');
+const dataDir = option('--data');
+if (!input || input.startsWith('--') || (!outFile && !dataDir)) {
+  console.error('Usage: npm run add-links -- <links.json | links.txt> (--out <file.json> | --data <data-repo-folder>) [--fetch] [--dry-run]');
   process.exit(1);
 }
 
@@ -98,7 +109,7 @@ if (flags.has('--fetch')) {
   }
 }
 
-const before = readData(dataDir);
+const before = dataDir ? readData(dataDir) : emptyCollections();
 const { data, report } = addLinks(before, entries);
 
 for (const r of report.added) {
@@ -113,7 +124,11 @@ console.log(`\n${report.added.length} added, ${report.skipped.length} skipped.`)
 
 if (flags.has('--dry-run')) {
   console.log('Dry run: nothing written.');
-} else {
+} else if (outFile) {
+  // A Resource Log file with just the new records; the app merges it like a backup.
+  writeFileSync(outFile, serialize({ app: APP_ID, schema: SCHEMA, savedAt: new Date().toISOString() }, { resources: report.added, topics: report.madeTopics }));
+  console.log(`  wrote ${outFile}: load it in the app with Settings → Load a backup…`);
+} else if (dataDir) {
   for (const [path, text] of toFiles(data)) {
     const full = join(dataDir, path);
     if (existsSync(full) && readFileSync(full, 'utf8') === text) continue;

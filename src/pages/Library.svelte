@@ -144,7 +144,7 @@
 
   {#if results.length}
     <ul class="list card flush">
-      {#each results.slice(0, shown) as r (r.id)}<li><ResourceRow {r} showProduct={!product} /></li>{/each}
+      {#each results.slice(0, shown) as r (r.id)}<li><ResourceRow {r} /></li>{/each}
     </ul>
     {#if results.length > shown}
       <button type="button" class="btn" onclick={() => (shown += 200)}>Show {Math.min(200, results.length - shown)} more</button>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
+  import { productShort } from '../lib/products';
   import { productIdsOf } from '../lib/resources';
   import { store } from '../lib/store.svelte';
   import type { Product } from '../lib/types';
@@ -34,6 +35,7 @@
   {#each store.products as p, i (p.id)}
     {@const topics = store.topicsOf(p.id)}
     <li class="prow">
+      <span class="prod" title="Short name">{productShort(p)}</span>
       <a class="main" href="#/products/{p.id}">
         <span class="name">{p.name}</span>
         <span class="small muted">
@@ -68,6 +70,20 @@
 
   .name {
     font-weight: 650;
+  }
+
+  .prod {
+    flex: none;
+    min-width: 3.4em;
+    margin-right: 10px;
+    padding: 0.25em 0.5em;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-align: center;
   }
 
   .btn.icon {

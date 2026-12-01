@@ -19,7 +19,7 @@ that repo has the whole library.
 | Sync | Study Log's: only changed files are downloaded, records merge one by one (newest edit wins), works offline |
 | Categories | Product → topic, with format and source worked out from the address, plus free tags |
 | Statuses | Inbox, To read, Reading, Read, Reference, Outdated, Dropped; star separately |
-| Adding | One at a time, a pasted list, or Claude (with `scripts/add-links.ts`) |
+| Adding | One at a time, a pasted list, or a file Claude prepares that you load in the app. Claude never has access to `resources-data` |
 | Calendar | Events in the main calendar of one or more Google accounts, public or private per event |
 | Repeating sessions | Not needed |
 
@@ -27,7 +27,8 @@ that repo has the whole library.
 
 Data 360, Marketing Cloud Next, Marketing Cloud Engagement, Agentforce, Slack, Fin (Intercom's
 Fin AI agent), Salesforce Personalization, Marketing Cloud Personalization, and General /
-Cross-product. Each product has **other names** (old and new: Data Cloud → Data 360,
+Cross-product. Each has a **short name** shown next to each resource in lists: D360, MCN, MCE,
+AGF, SLK, FIN, SFP, MCP, GEN (changeable; new products get their initials). Each product also has **other names** (old and new: Data Cloud → Data 360,
 Interaction Studio → Marketing Cloud Personalization) and **keywords** (features only it has:
 identity resolution, AMPscript). Both are used by search and to sort links: the product whose
 longest name or keyword appears in a link's title or address is chosen; when two match equally
@@ -77,28 +78,39 @@ sorted keys, so GitHub's history shows exactly what changed.
 
 ## Adding links through Claude
 
-When you send Claude links, Claude runs `scripts/add-links.ts` on a checkout of
-`resources-data`, commits and pushes; the app shows them after its next sync.
+You send Claude links (or a saved page that lists them). Claude sorts them with
+`scripts/add-links.ts --out` and sends you a Resource Log file; in the app, **Settings → Load a
+backup…** merges it into your library, and sync takes it to your other devices. Like your other
+apps, only your token reaches `resources-data`: Claude never has access to it.
 
 - Links Claude can open get a title, a product, topics and a short summary.
 - Links Claude can't open (Drive files, pages behind a login, or sites its network doesn't
-  allow) are still stored, with the address, a guessed product if any, and **Couldn't open**
-  with the reason, in the Inbox.
-- Links already in the library are left out and listed.
+  allow) are still included, with the address, the product if known, and **Couldn't open**
+  with the reason.
+- Or add them yourself: one at a time, or **Paste a list**.
 
 ## Build stages
 
-1. **Library** ✅ Resources, products (with other names and keywords) and topics, statuses,
-   star, tags, release, summary and notes; search and filters (product, topic, status, format,
-   source, tag, star) and sorting; Inbox for sorting; one-at-a-time and pasted-list adding with
-   product guessing and duplicate checks; sync with `resources-data`; backup and CSV export;
-   the add-links script; deploy to GitHub Pages.
-2. **Notes, tags and saved copies**
+1. **Library** ✅
+   - Products with short names, other names and keywords; topics inside each product.
+   - Resources: address, title, type and source (from the address), main product plus other
+     products, topics, tags, Salesforce release, summary, notes.
+   - Statuses (Inbox, To read, Reading, Read, Reference, Outdated, Dropped), star, start and
+     finish dates.
+   - Add one link (product guessed, the same page never added twice); paste a list.
+   - Inbox: pick a product and a status for each waiting link.
+   - Library: search, filters (product, topic, status, type, source, tag, star), sorting,
+     spreadsheet (CSV) download. Each row: title; type, status, topics and source under it; the
+     product's short name on the right.
+   - Home: reading now, starred to read, progress per product, recently added.
+   - Sync through `resources-data` with your token; works offline; installs to the home screen.
+   - Light or dark, backup and restore (also how files from Claude are loaded).
+2. **Notes, tags and saved copies** (designs first, for your approval)
    - **Markdown notes on each resource**: as many as you like, each with a kind (AI summary, My
      notes, Key points, or kinds you add yourself), written in Markdown and shown formatted
      (headings, lists, bold, links, code, tables; any HTML in them is shown as text, never run).
-     Claude can add an *AI summary* note when it adds a link. The one-line Summary stays for
-     lists; today's Notes box becomes each resource's first *My notes* note.
+     Claude can include an *AI summary* note in the links it sorts. The one-line Summary stays
+     for lists; today's Notes box becomes each resource's first *My notes* note.
    - **One note, several resources**: a note can be linked to any number of resources (a
      comparison of three docs, what a whole topic taught you). It shows on each of them. A
      **Notes** page lists every note with search and filters (kind, product, tag); from a
@@ -109,18 +121,19 @@ When you send Claude links, Claude runs `scripts/add-links.ts` on a checkout of
      *Client*, *Level*, *Use*). Tags go on resources and notes; the tag picker and the library's
      filter show them by group, and the library can filter by several tags (all or any). The
      tags typed so far are carried over.
-   - Data: `notes.json` for notes; tags and tag groups in `library.json`.
-   - Upload a saved page: a single `.html` file (best: the SingleFile browser extension, which
-     also works for pages behind a login), Chrome's `.mhtml` (converted to HTML), a PDF, or any
-     other file (a Drive document downloaded as PDF or .xlsx). Stored in
-     `copies/<resource>/<date>.<ext>` and kept on the device for offline reading.
+   - **Saved copies**: upload a saved page (a single `.html` file from the SingleFile browser
+     extension, which also works for pages behind a login; Chrome's `.mhtml`, converted to HTML;
+     a PDF; or any other file, such as a Drive document downloaded as PDF or .xlsx). Stored in
+     `copies/` in `resources-data` and kept on the device for offline reading. Saved pages open in
+     the app with their scripts switched off, under a banner ("Saved 1 Dec 2026 · Open
+     original").
    - **Save a copy** for public pages: a workflow in `resources-data` opens the page in a
      headless browser, saves it as one HTML file and commits it.
-   - A weekly link check marks dead links (**Link broken**) and points to the saved copy.
-   - Saved pages open in the app with their scripts switched off, under a banner
-     ("Saved 3 Dec 2026 · Open original").
+   - **Weekly link check**: marks dead links **Link broken** and points to the saved copy.
+   - Data: `notes.json` for notes; tags and tag groups in `library.json`; files in `copies/`.
 3. **Schedule and Google Calendar**
-   - A Schedule page (agenda and week). A session: Study or Reading, date, time and length, one
+   - A **Schedule** page (agenda and week); a **Scheduled** badge on resources.
+   - Sessions: Study or Reading, date, time and length, one
      or more resources, notes. Afterwards the app asks how it went and offers to move its
      resources to Reading or Read.
    - **Accounts**: Settings → Calendar lists your Google accounts and which are ticked by
@@ -144,6 +157,7 @@ When you send Claude links, Claude runs `scripts/add-links.ts` on a checkout of
      seconds).
    - The token on each device then also needs *Actions*, *Secrets* and *Workflows: Read and
      write* on `resources-data`.
-4. **Later, if wanted**: collections (ordered reading lists across products) with progress and
-   stats; linking a collection to an exam in Study Log; calendar → app (moving an event in
-   Google Calendar moves the session).
+4. **Later, if wanted**
+   - Collections (reading lists across products) with progress and stats.
+   - Linking a collection to an exam in Study Log.
+   - Moving an event in Google Calendar moves the session in the app.

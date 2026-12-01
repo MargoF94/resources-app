@@ -7,6 +7,7 @@
   import { store } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import type { Product, Topic } from '../lib/types';
+  import { productShort } from '../lib/products';
   import { collator, newId, normalize, nowIso, plural, splitList } from '../lib/util';
 
   // A product's name, other names and keywords; and its topics.
@@ -15,6 +16,7 @@
   // The page is rebuilt for another id, so its starting values are read once.
   const existing = untrack(() => (id ? store.product(id) : undefined));
   let name = $state(existing?.name ?? '');
+  let short = $state(existing?.short ?? '');
   let aliasesText = $state((existing?.aliases ?? []).join(', '));
   let keywordsText = $state((existing?.keywords ?? []).join(', '));
   let error = $state('');
@@ -39,6 +41,9 @@
     const p: Product = existing
       ? { ...existing, name: n, aliases, keywords: splitList(keywordsText) }
       : { id: newId(), createdAt: now, updatedAt: now, name: n, aliases, keywords: splitList(keywordsText), order: store.products.length };
+    const s = short.trim().replace(/\s+/g, '');
+    if (s) p.short = s;
+    else delete p.short;
     await store.saveProduct(p);
     aliasesText = aliases.join(', ');
     toasts.show(existing ? 'Saved.' : 'Product added.');
@@ -101,7 +106,14 @@
 {:else}
   <div class="stack">
     <form class="card stack" onsubmit={save}>
-      <label class="field"><span>Name</span><input bind:value={name} placeholder="e.g. Data 360" /></label>
+      <div class="grid-name">
+        <label class="field"><span>Name</span><input bind:value={name} placeholder="e.g. Data 360" /></label>
+        <label class="field">
+          <span>Short name</span>
+          <input bind:value={short} maxlength="6" placeholder={productShort({ name: name || '?' })} autocapitalize="characters" />
+        </label>
+      </div>
+      <span class="small muted hint">The short name is shown next to each resource in lists. Left empty, the name's initials are used.</span>
       <label class="field">
         <span>Other names (separated by commas)</span>
         <input bind:value={aliasesText} placeholder="e.g. Data Cloud, Salesforce CDP" />
@@ -191,5 +203,15 @@
 
   .add {
     flex-wrap: nowrap;
+  }
+
+  .grid-name {
+    display: grid;
+    grid-template-columns: 1fr 7.5rem;
+    gap: 0.75rem;
+  }
+
+  .hint {
+    margin-top: -0.5rem;
   }
 </style>

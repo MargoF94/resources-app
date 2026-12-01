@@ -7,11 +7,12 @@ import { normalize } from './util';
 /** Starting records carry this time, so any change you make (on any device) wins over them. */
 export const SEED_TIME = '1970-01-01T00:00:00.000Z';
 
-const seed = (order: number, id: string, name: string, aliases: string[] = [], keywords: string[] = []): Product => ({
+const seed = (order: number, id: string, name: string, short: string, aliases: string[] = [], keywords: string[] = []): Product => ({
   id,
   createdAt: SEED_TIME,
   updatedAt: SEED_TIME,
   name,
+  short,
   aliases,
   keywords,
   order,
@@ -19,7 +20,7 @@ const seed = (order: number, id: string, name: string, aliases: string[] = [], k
 
 /** Fixed ids: every device adds the same records, so they never appear twice. */
 export const SEED_PRODUCTS: Product[] = [
-  seed(0, 'data-360', 'Data 360', ['Data Cloud', 'Salesforce CDP', 'Customer Data Platform'], [
+  seed(0, 'data-360', 'Data 360', 'D360', ['Data Cloud', 'Salesforce CDP', 'Customer Data Platform'], [
     'data360',
     'c360',
     'identity resolution',
@@ -29,8 +30,8 @@ export const SEED_PRODUCTS: Product[] = [
     'data model objects',
     'zero copy',
   ]),
-  seed(1, 'marketing-cloud-next', 'Marketing Cloud Next', ['MC Next']),
-  seed(2, 'marketing-cloud-engagement', 'Marketing Cloud Engagement', ['ExactTarget', 'SFMC'], [
+  seed(1, 'marketing-cloud-next', 'Marketing Cloud Next', 'MCN', ['MC Next']),
+  seed(2, 'marketing-cloud-engagement', 'Marketing Cloud Engagement', 'MCE', ['ExactTarget', 'SFMC'], [
     'marketing cloud',
     'ampscript',
     'journey builder',
@@ -40,7 +41,7 @@ export const SEED_PRODUCTS: Product[] = [
     'contact builder',
     'mobileconnect',
   ]),
-  seed(3, 'agentforce', 'Agentforce', ['Einstein Copilot'], [
+  seed(3, 'agentforce', 'Agentforce', 'AGF', ['Einstein Copilot'], [
     'copilot',
     'prompt builder',
     'agent builder',
@@ -48,12 +49,25 @@ export const SEED_PRODUCTS: Product[] = [
     'einstein trust layer',
     'agent script',
   ]),
-  seed(4, 'slack', 'Slack'),
-  seed(5, 'fin', 'Fin', ['Fin AI Agent', 'Intercom Fin'], ['fin.ai', 'intercom']),
-  seed(6, 'salesforce-personalization', 'Salesforce Personalization'),
-  seed(7, 'marketing-cloud-personalization', 'Marketing Cloud Personalization', ['Interaction Studio', 'Evergage']),
-  seed(8, 'general', 'General / Cross-product'),
+  seed(4, 'slack', 'Slack', 'SLK'),
+  seed(5, 'fin', 'Fin', 'FIN', ['Fin AI Agent', 'Intercom Fin'], ['fin.ai', 'intercom']),
+  seed(6, 'salesforce-personalization', 'Salesforce Personalization', 'SFP'),
+  seed(7, 'marketing-cloud-personalization', 'Marketing Cloud Personalization', 'MCP', ['Interaction Studio', 'Evergage']),
+  seed(8, 'general', 'General / Cross-product', 'GEN'),
 ];
+
+/** The short name shown in lists: the product's own, or its initials ("Commerce Cloud" → "CC"). */
+export function productShort(p: Pick<Product, 'name' | 'short'>): string {
+  const own = p.short?.trim();
+  if (own) return own;
+  const words = p.name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words
+    .map((w) => (/^\d+$/.test(w) ? w : w[0]))
+    .join('')
+    .slice(0, 5)
+    .toUpperCase();
+}
 
 /** Every name a product can be found by: its name, other names and keywords. */
 export function productTerms(p: Product): string[] {
@@ -97,10 +111,15 @@ export function guessProduct(products: Product[], input: { url?: string; title?:
   return tie ? '' : best;
 }
 
-/** A product by its id, name or one of its other names (any letter case). */
+/** A product by its id, name, short name or one of its other names (any letter case). */
 export function findProduct(products: Product[], nameOrId: string): Product | undefined {
   const n = normalize(nameOrId);
   if (!n) return undefined;
   const live = products.filter((p) => !p.deleted);
-  return live.find((p) => p.id === nameOrId) ?? live.find((p) => normalize(p.name) === n) ?? live.find((p) => p.aliases.some((a) => normalize(a) === n));
+  return (
+    live.find((p) => p.id === nameOrId) ??
+    live.find((p) => normalize(p.name) === n) ??
+    live.find((p) => normalize(productShort(p)) === n) ??
+    live.find((p) => p.aliases.some((a) => normalize(a) === n))
+  );
 }

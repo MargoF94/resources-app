@@ -1,31 +1,32 @@
 <script lang="ts">
   import { displayTitle, sourceOf } from '../lib/links';
+  import { productShort } from '../lib/products';
   import { store } from '../lib/store.svelte';
   import type { Resource } from '../lib/types';
   import FormatMark from './FormatMark.svelte';
   import Icon from './Icon.svelte';
   import StatusChip from './StatusChip.svelte';
 
-  // One resource in a list: what it is, where it's from, its status; a star and a way to open it.
-  let { r, showProduct = true, showStatus = true }: { r: Resource; showProduct?: boolean; showStatus?: boolean } = $props();
+  // One resource in a list: the title, then its type, status, topics and source under it;
+  // its product's short name on the right, with a star and a way to open it.
+  let { r, showStatus = true }: { r: Resource; showStatus?: boolean } = $props();
 
   const product = $derived(store.product(r.productId));
   const topicNames = $derived((r.topicIds ?? []).map((id) => store.topicsById.get(id)?.name).filter(Boolean) as string[]);
-  const meta = $derived(
-    [showProduct ? (product?.name ?? (r.productId ? '' : 'Not sorted')) : '', ...topicNames, sourceOf(r.url)].filter(Boolean).join(' · '),
-  );
+  const meta = $derived([...topicNames, sourceOf(r.url)].filter(Boolean).join(' · '));
 </script>
 
 <div class="rrow">
-  <FormatMark url={r.url} />
   <a class="main" href="#/r/{r.id}">
     <span class="title">{displayTitle(r)}</span>
     <span class="meta">
+      <FormatMark url={r.url} />
       {#if showStatus}<StatusChip status={r.status} />{/if}
       <span class="where">{meta}</span>
     </span>
     {#if r.access}<span class="warn"><Icon name="lock" size={13} />Couldn't open: {r.access}</span>{/if}
   </a>
+  {#if product}<span class="prod" title={product.name}>{productShort(product)}</span>{/if}
   <button type="button" class="btn ghost icon star" class:on={r.starred} aria-pressed={!!r.starred} aria-label={r.starred ? 'Remove star' : 'Star'} title={r.starred ? 'Starred' : 'Star'} onclick={() => store.toggleStar(r)}>
     <Icon name="star" size={18} filled={!!r.starred} />
   </button>
@@ -36,7 +37,7 @@
   .rrow {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     padding: 10px 6px 10px 14px;
   }
 
@@ -45,7 +46,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
     color: var(--text);
     text-decoration: none;
   }
@@ -82,6 +83,20 @@
     gap: 0.3em;
     font-size: 0.78rem;
     color: var(--warn);
+  }
+
+  .prod {
+    flex: none;
+    min-width: 3.4em;
+    padding: 0.25em 0.5em;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-align: center;
+    white-space: nowrap;
   }
 
   .btn.icon {
