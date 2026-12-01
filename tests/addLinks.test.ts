@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'vitest';
+import { addLinks } from '../src/lib/addLinks';
+import { emptyCollections } from '../src/lib/merge';
+import type { Resource } from '../src/lib/types';
+
+const NOW = new Date('2026-12-01T10:00:00.000Z');
+const T = '2026-11-01T00:00:00.000Z';
+
+describe('adding a list of links (as Claude does)', () => {
+  test('products by name or guess, topics made, duplicates and bad addresses skipped', () => {
+    const c = emptyCollections();
+    const existing: Resource = { id: 'x', createdAt: T, updatedAt: T, url: 'https://example.com/old', title: 'Old', status: 'read', productId: '' };
+    c.resources = [existing];
+    const { data, report } = addLinks(
+      c,
+      [
+        { url: 'https://help.salesforce.com/s/articleView?id=sf.c360_a_identity_resolution.htm&type=5', title: 'Identity resolution', topics: ['Identity Resolution'] },
+        { url: 'docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit', product: 'data cloud', topics: ['identity resolution', 'Segmentation'], access: 'Needs Google sign-in' },
+        { url: 'https://example.com/old/', title: 'Same page again' },
+        { url: 'not a link at all' },
+        { url: 'https://example.com/fin', product: 'Fin', also: ['Agentforce', 'Nope'], status: 'reference', tags: [' cert ', ''] },
+        { url: 'https://example.com/mystery', product: 'Commerce Cloud' },
+        { url: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/view', title: 'Repeated in the list' },
+      ],
+      NOW,
+    );
+
+    expect(report.added.map((r) => [r.productId, r.status])).toEqual([
+      ['data-360', 'to-read'],
+      ['data-360', 'inbox'],
+      ['fin', 'reference'],
+      ['', 'inbox'],
+    ]);
+    expect(report.guessed.map((r) => r.title)).toEqual(['Identity resolution']);
+    expect(report.skipped.map((s) => s.reason)).toEqual(['already in the library as “Old”', 'not a web address', expect.stringMatching(/^already in the library/)]);
+    expect(report.unknownProducts).toEqual(['Commerce Cloud']);
+
+    // "identity resolution" was made once and reused, whatever the letter case.
+    expect(report.madeTopics.map((t) => t.name)).toEqual(['Identity Resolution', 'Segmentation']);
+    expect(report.added[1].topicIds).toEqual(report.madeTopics.map((t) => t.id));
+    expect(report.added[0].topicIds).toEqual([report.madeTopics[0].id]);
+
+    const fin = report.added[2];
+    expect(fin.alsoProductIds).toEqual(['agentforce']);
+    expect(fin.tags).toEqual(['cert']);
+    expect(fin.addedVia).toBe('claude');
+    expect(fin.finishedOn).toBe('2026-12-01');
+
+    // The starting products are there for a new data repo; the old resource is kept.
+    expect(data.products.length).toBe(9);
+    expect(data.resources.length).toBe(5);
+    expect(data.topics.length).toBe(2);
+  });
+});

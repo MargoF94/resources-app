@@ -1,0 +1,13 @@
+node_modules
+dist
+dev-dist
+*.local
+.DS_Store
+tests/_local*
+
+# This repository only holds the app's code. Your links, notes and saved pages
+# belong in the private resources-data repo, never here.
+links*.json
+resources/
+library.json
+copies/
