@@ -4,6 +4,7 @@
 //   resources/unsorted.json       resources without a product yet
 //   notes.json                    Markdown notes
 //   copies.json                   the list of saved copies (the files themselves: copies/<resource>/)
+//   checks.json                   the weekly link check's answers (written by the workflow only)
 // Records are written one per line with sorted keys, so git diffs show exactly
 // which records changed and a file's text (and git sha) only changes with its data.
 import { APP_ID, COLLECTION_NAMES, SCHEMA, type BaseRecord, type CollectionName, type Collections } from './types';
@@ -11,14 +12,15 @@ import { APP_ID, COLLECTION_NAMES, SCHEMA, type BaseRecord, type CollectionName,
 export const MAIN_PATH = 'library.json';
 export const NOTES_PATH = 'notes.json';
 export const COPIES_PATH = 'copies.json';
+export const CHECKS_PATH = 'checks.json';
 const RESOURCE_FILE = /^resources\/[A-Za-z0-9_-]+\.json$/;
 
 export function isDataPath(path: string): boolean {
-  return path === MAIN_PATH || path === NOTES_PATH || path === COPIES_PATH || RESOURCE_FILE.test(path);
+  return path === MAIN_PATH || path === NOTES_PATH || path === COPIES_PATH || path === CHECKS_PATH || RESOURCE_FILE.test(path);
 }
 
 export function emptyCollections(): Collections {
-  return { products: [], topics: [], resources: [], settings: [], notes: [], noteKinds: [], tags: [], tagGroups: [], copies: [] };
+  return { products: [], topics: [], resources: [], settings: [], notes: [], noteKinds: [], tags: [], tagGroups: [], copies: [], checks: [] };
 }
 
 const byId = (x: BaseRecord, y: BaseRecord) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
@@ -82,6 +84,7 @@ export function toFiles(c: Collections): Map<string, string> {
   files.set(MAIN_PATH, serialize(header, { products: c.products, topics: c.topics, settings: c.settings, tags: c.tags, tagGroups: c.tagGroups, noteKinds: c.noteKinds }));
   if (c.notes.length) files.set(NOTES_PATH, serialize(header, { notes: c.notes }));
   if (c.copies.length) files.set(COPIES_PATH, serialize(header, { copies: c.copies }));
+  // checks.json is the link check workflow's: the app only reads it.
   const groups = new Map<string, BaseRecord[]>();
   for (const r of c.resources) {
     const path = resourcePath(r.productId);

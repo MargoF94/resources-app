@@ -1,0 +1,38 @@
+From: <Saved by Blink>
+Snapshot-Content-Location: http://localhost:8765/index.html
+Subject: Local test page
+Date: Tue, 01 Dec 2026 02:44:22 GMT
+MIME-Version: 1.0
+Content-Type: multipart/related;
+	type="text/html";
+	boundary="----MultipartBoundary--b6EYF02hIMOFO6cyHFs0gP8CX8LZltKDDuIGs49Anm----"
+
+
+------MultipartBoundary--b6EYF02hIMOFO6cyHFs0gP8CX8LZltKDDuIGs49Anm----
+Content-Type: text/html
+Content-ID: <frame-9D27C2B3ADEBB05F7CEF4546B27BCBF1@mhtml.blink>
+Content-Transfer-Encoding: quoted-printable
+Content-Location: http://localhost:8765/index.html
+
+<!DOCTYPE html><html><head><meta http-equiv=3D"Content-Type" content=3D"tex=
+t/html; charset=3DUTF-8"><title>Local test page</title><link rel=3D"stylesh=
+eet" href=3D"http://localhost:8765/style.css"></head>
+<body><h1>Hello from the test page</h1><img src=3D"http://localhost:8765/do=
+t.svg" alt=3D""><p id=3D"js">added by script</p>
+</body></html>
+------MultipartBoundary--b6EYF02hIMOFO6cyHFs0gP8CX8LZltKDDuIGs49Anm----
+Content-Type: image/svg+xml
+Content-Transfer-Encoding: quoted-printable
+Content-Location: http://localhost:8765/dot.svg
+
+<svg xmlns=3D"http://www.w3.org/2000/svg" width=3D"10" height=3D"10"><circl=
+e cx=3D"5" cy=3D"5" r=3D"5"/></svg>=0A
+------MultipartBoundary--b6EYF02hIMOFO6cyHFs0gP8CX8LZltKDDuIGs49Anm----
+Content-Type: text/css
+Content-Transfer-Encoding: quoted-printable
+Content-Location: http://localhost:8765/style.css
+
+@charset "utf-8";
+
+h1 { color: rgb(47, 90, 99); }
+------MultipartBoundary--b6EYF02hIMOFO6cyHFs0gP8CX8LZltKDDuIGs49Anm------

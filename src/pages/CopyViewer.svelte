@@ -2,10 +2,12 @@
   import { onDestroy } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { copyLabel, formatSize } from '../lib/copies';
-  import { getBlob } from '../lib/db';
+  import { copyFiles } from '../lib/copyFiles.svelte';
+  import { isMhtml, mhtmlToHtml } from '../lib/mhtml';
   import { displayTitle, hostOf } from '../lib/links';
   import { router } from '../lib/router.svelte';
   import { store } from '../lib/store.svelte';
+  import { sync } from '../lib/sync.svelte';
   import { formatDate } from '../lib/util';
 
   // A saved copy, shown inside the app. Saved pages run no scripts here (they show as they
@@ -15,22 +17,39 @@
   const copy = $derived(store.copiesById.get(id));
   const r = $derived(copy ? store.resourcesById.get(copy.resourceId) : undefined);
   let url = $state('');
+  /** The file as saved, for Download (a web archive is shown converted). */
+  let file = $state('');
   let missing = $state(false);
+  let problem = $state('');
 
   $effect(() => {
     const c = copy;
     if (!c) return;
+    void sync.lastSyncedAt; // after a sync, a copy that wasn't here can be downloaded
+    missing = false;
     let made = '';
-    void getBlob(c.id).then((blob) => {
-      if (!blob) return void (missing = true);
-      made = URL.createObjectURL(c.type === 'text/html' ? new Blob([blob], { type: 'text/html' }) : blob);
-      url = made;
-    });
+    void copyFiles
+      .get(c)
+      .then(async (blob) => {
+        if (!blob) return void (missing = true);
+        let shown: Blob = c.type === 'text/html' ? new Blob([blob], { type: 'text/html' }) : blob;
+        // A web archive is put back together as one page to show it here; Download gives the file itself.
+        if (isMhtml(c.name, c.type)) {
+          shown = new Blob([mhtmlToHtml(new Uint8Array(await blob.arrayBuffer())).html], { type: 'text/html' });
+          file = URL.createObjectURL(blob);
+        }
+        made = URL.createObjectURL(shown);
+        url = made;
+      })
+      .catch((e) => (problem = e instanceof Error ? e.message : String(e)));
     return () => made && URL.revokeObjectURL(made);
   });
-  onDestroy(() => url && URL.revokeObjectURL(url));
+  onDestroy(() => {
+    if (url) URL.revokeObjectURL(url);
+    if (file) URL.revokeObjectURL(file);
+  });
 
-  const shows = $derived(copy ? copy.type === 'text/html' || copy.type === 'application/pdf' || copy.type.startsWith('image/') : false);
+  const shows = $derived(copy ? copy.type === 'text/html' || isMhtml(copy.name, copy.type) || copy.type === 'application/pdf' || copy.type.startsWith('image/') : false);
 </script>
 
 {#if !copy}
@@ -47,11 +66,13 @@
       </div>
       <div class="row acts">
         {#if r}<a class="btn small" href={r.url} target="_blank" rel="noopener noreferrer"><Icon name="external" size={16} />Original</a>{/if}
-        {#if url}<a class="btn small" href={url} download={copy.name}><Icon name="download" size={16} />Download</a>{/if}
+        {#if url}<a class="btn small" href={file || url} download={copy.name}><Icon name="download" size={16} />Download</a>{/if}
       </div>
     </header>
-    {#if missing}
-      <div class="card empty">This copy hasn't reached this device yet. It downloads after the next sync.</div>
+    {#if problem}
+      <div class="card empty">This copy can't be shown: {problem}</div>
+    {:else if missing}
+      <div class="card empty">This copy isn't on this device yet, and can't be downloaded now. Connect to the internet (and sync), then open it again.</div>
     {:else if url && shows}
       <iframe title="Saved copy" src={url} sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
     {:else if url}

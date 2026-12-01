@@ -16,6 +16,7 @@
   const meta = $derived([...topicNames, sourceOf(r.url)].filter(Boolean).join(' · '));
   const noteCount = $derived(store.notesFor(r.id).length);
   const copyCount = $derived(store.copiesFor(r.id).length);
+  const broken = $derived(store.brokenFor(r));
 </script>
 
 <div class="rrow">
@@ -24,7 +25,7 @@
     <span class="meta">
       <FormatMark url={r.url} />
       {#if showStatus}<StatusChip status={r.status} />{/if}
-      {#if r.broken}<span class="ind bad" title="Link broken"><Icon name="broken" size={14} /></span>{/if}
+      {#if broken}<span class="ind bad" title="Link broken"><Icon name="broken" size={14} /></span>{/if}
       {#if noteCount}<span class="ind" title="{noteCount} note{noteCount === 1 ? '' : 's'}"><Icon name="note" size={14} />{noteCount}</span>{/if}
       {#if copyCount}<span class="ind" title="Saved copy"><Icon name="archive" size={14} /></span>{/if}
       <span class="where">{meta}</span>

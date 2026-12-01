@@ -65,8 +65,20 @@ export interface Resource extends BaseRecord {
   /** YYYY-MM-DD: first moved to Reading, and to Read. */
   startedOn?: string;
   finishedOn?: string;
-  /** The weekly link check's last answer, when the link didn't work. */
-  broken?: { on: string; status: number };
+}
+
+/**
+ * The weekly link check's last answer for a resource (id = the resource's id). Written only by
+ * the link check workflow in the data repo, never by the app, so it can't undo your edits.
+ */
+export interface LinkCheck extends BaseRecord {
+  /** The address that was checked: a check of an older address doesn't count. */
+  url: string;
+  /** YYYY-MM-DD. */
+  on: string;
+  /** The site's answer (0: the site doesn't exist any more). */
+  status: number;
+  ok: boolean;
 }
 
 /** A kind of note: AI summary, My notes, Key points, or your own. */
@@ -123,6 +135,8 @@ export type ThemeKey = 'system' | 'light' | 'dark';
 /** Synced settings. One record, id = "settings". */
 export interface Settings extends BaseRecord {
   theme: ThemeKey;
+  /** The version of the workflows set up in the data repo (Save a copy, link check). */
+  workflows?: number;
 }
 
 export interface Collections {
@@ -135,8 +149,9 @@ export interface Collections {
   tags: Tag[];
   tagGroups: TagGroup[];
   copies: Copy[];
+  checks: LinkCheck[];
 }
 
 export type CollectionName = keyof Collections;
 
-export const COLLECTION_NAMES: CollectionName[] = ['products', 'topics', 'resources', 'settings', 'notes', 'noteKinds', 'tags', 'tagGroups', 'copies'];
+export const COLLECTION_NAMES: CollectionName[] = ['products', 'topics', 'resources', 'settings', 'notes', 'noteKinds', 'tags', 'tagGroups', 'copies', 'checks'];

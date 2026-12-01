@@ -28,7 +28,7 @@ function request(cfg: SyncConfig, path: string, init: RequestInit = {}, accept =
   });
 }
 
-async function fail(res: Response, context: string): Promise<never> {
+async function fail(res: Response, context: string, override: Record<number, string> = {}): Promise<never> {
   let detail = '';
   try {
     detail = (await res.json()).message ?? '';
@@ -40,7 +40,7 @@ async function fail(res: Response, context: string): Promise<never> {
     403: 'The token is not allowed to do this. Check it has "Contents: Read and write" for the data repo.',
     404: 'Repository not found. Check the owner and repo name, and that the token includes this repo.',
   };
-  throw new GitHubError(messages[res.status] ?? `${context} failed (${res.status}) ${detail}`.trim(), res.status);
+  throw new GitHubError(override[res.status] ?? messages[res.status] ?? `${context} failed (${res.status}) ${detail}`.trim(), res.status);
 }
 
 export interface RepoInfo {
@@ -132,6 +132,68 @@ export async function deleteFile(cfg: SyncConfig, path: string, sha: string, mes
   });
   if (res.status === 404) return; // already gone
   if (!res.ok) await fail(res, 'Removing a file');
+}
+
+/** Writes a text file (a workflow, say) unless it already has this content. */
+export async function putTextFile(cfg: SyncConfig, path: string, text: string, message: string, denied: string): Promise<void> {
+  const meta = await request(cfg, `/contents/${encodePath(path)}`, {}, 'application/vnd.github.object+json');
+  let sha: string | undefined;
+  if (meta.ok) {
+    const data = await meta.json();
+    if (data.encoding === 'base64' && decodeBase64(data.content ?? '') === text) return;
+    sha = data.sha;
+  } else if (meta.status !== 404) {
+    await fail(meta, `Reading ${path}`);
+  }
+  const res = await request(cfg, `/contents/${encodePath(path)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ message, content: encodeBase64(text), ...(sha ? { sha } : {}) }),
+  });
+  // Without the permission for it, GitHub answers 404 rather than 403 for workflow files.
+  if (!res.ok) await fail(res, `Saving ${path}`, { 403: denied, 404: denied });
+}
+
+/** Starts a workflow; returns its run's id (when GitHub says it). */
+export async function dispatchWorkflow(cfg: SyncConfig, workflow: string, ref: string, inputs: Record<string, string>, messages: Record<number, string>): Promise<number | undefined> {
+  const res = await request(cfg, `/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, {
+    method: 'POST',
+    body: JSON.stringify({ ref, inputs, return_run_details: true }),
+  });
+  if (!res.ok) await fail(res, 'Starting the workflow', messages);
+  if (res.status === 204) return undefined;
+  const data = await res.json().catch(() => ({}));
+  return typeof data.workflow_run_id === 'number' ? data.workflow_run_id : undefined;
+}
+
+export interface WorkflowRun {
+  status: string; // queued, in_progress, completed, …
+  conclusion: string | null; // success, failure, cancelled, …
+  url: string; // the run's page on GitHub
+}
+
+export async function workflowRun(cfg: SyncConfig, id: number): Promise<WorkflowRun> {
+  const res = await request(cfg, `/actions/runs/${id}`);
+  if (!res.ok) await fail(res, 'Checking the workflow');
+  const data = await res.json();
+  return { status: data.status, conclusion: data.conclusion ?? null, url: data.html_url };
+}
+
+/** The name of the step a finished run failed at. */
+export async function failedStep(cfg: SyncConfig, id: number): Promise<string | undefined> {
+  const res = await request(cfg, `/actions/runs/${id}/jobs`);
+  if (!res.ok) return undefined;
+  const data = await res.json();
+  for (const job of data.jobs ?? []) {
+    for (const step of job.steps ?? []) if (step.conclusion === 'failure') return step.name;
+  }
+  return undefined;
+}
+
+/** The repository's main branch (where workflows run from). */
+export async function defaultBranch(cfg: SyncConfig): Promise<string> {
+  const res = await request(cfg, '');
+  if (!res.ok) await fail(res, 'Checking the repository');
+  return (await res.json()).default_branch ?? 'main';
 }
 
 /** Each path segment URL-encoded (file names may contain spaces or Japanese). */

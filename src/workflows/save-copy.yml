@@ -1,0 +1,52 @@
+# Saves a copy of a web page for Resource Log ("Save a copy" on a resource). The app starts it
+# with the page's address; Chrome opens the page and saves it as a web archive (.mhtml) in
+# copies/, listed in copies.json, where the app finds it on its next sync.
+# Set up by the app (Settings → Save a copy and link check); the scripts are in .github/resource-log/.
+name: Save a copy
+run-name: Save a copy of ${{ inputs.url }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      resource:
+        description: The resource's id
+        required: true
+      copy:
+        description: The new copy's id
+        required: true
+      url:
+        description: The page to save
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get the browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/rl"
+          cp .github/resource-log/*.mjs "$RUNNER_TEMP/rl/"
+          cd "$RUNNER_TEMP/rl"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          node -e "require('playwright').chromium.launch({ channel: 'chrome' }).then((b) => b.close())" || npx playwright install --with-deps chromium
+      - name: Save the page
+        env:
+          PAGE_URL: ${{ inputs.url }}
+          OUT_DIR: ${{ runner.temp }}/rl
+        run: node "$RUNNER_TEMP/rl/save-copy.mjs"
+      - name: Add it to your library
+        env:
+          REPO: ${{ github.workspace }}
+          RESOURCE: ${{ inputs.resource }}
+          COPY: ${{ inputs.copy }}
+          OUT_DIR: ${{ runner.temp }}/rl
+        run: node "$RUNNER_TEMP/rl/add-copy.mjs"

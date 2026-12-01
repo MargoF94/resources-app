@@ -1,0 +1,26 @@
+# Resource Log's weekly link check: notes in checks.json which resources' links no longer work,
+# so the app can mark them "Link broken" and point to their saved copy. Runs every Monday, and
+# when you tap "Check links now" in the app. The script is in .github/resource-log/.
+name: Link check
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the links
+        env:
+          REPO: ${{ github.workspace }}
+        run: node .github/resource-log/check-links.mjs

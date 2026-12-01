@@ -61,6 +61,16 @@
     margin-top: 0.15em;
   }
 
+  /* To-do items ("- [ ] …"): a checkbox instead of the bullet. */
+  .md :global(li:has(> input[type='checkbox'])) {
+    list-style: none;
+  }
+
+  .md :global(li > input[type='checkbox']) {
+    margin: 0 0.45em 0 -1.25em;
+    vertical-align: -0.1em;
+  }
+
   .md :global(blockquote) {
     border-left: 3px solid var(--border);
     padding-left: 0.8em;

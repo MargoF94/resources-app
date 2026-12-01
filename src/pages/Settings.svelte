@@ -4,6 +4,7 @@
   import { checkRepo } from '../lib/github';
   import { parseFile, toBackup } from '../lib/merge';
   import { resourcesCsv } from '../lib/resources';
+  import { WORKFLOWS_VERSION, workflows } from '../lib/workflows.svelte';
   import { store } from '../lib/store.svelte';
   import { sync } from '../lib/sync.svelte';
   import { toasts } from '../lib/toast.svelte';
@@ -43,6 +44,19 @@
     if (!confirm('Stop syncing on this device? Your data stays here and in the data repo.')) return;
     await sync.configure(null);
   }
+
+  let setupError = $state('');
+  async function setUp() {
+    setupError = '';
+    try {
+      await workflows.install();
+      toasts.show('Save a copy and the link check are set up.');
+    } catch (e) {
+      setupError = e instanceof Error ? e.message : String(e);
+    }
+  }
+  const lastCheck = $derived([...store.checks.values()].map((c) => c.on).sort().pop());
+  const brokenCount = $derived(store.resources.filter((r) => store.brokenFor(r)).length);
 
   const lastSynced = $derived(sync.lastSyncedAt ? new Date(sync.lastSyncedAt).toLocaleString() : 'never');
 
@@ -113,10 +127,40 @@
           <li>On GitHub: profile picture → <strong>Settings</strong> → <strong>Developer settings</strong> → <strong>Personal access tokens</strong> → <strong>Fine-grained tokens</strong> → <strong>Generate new token</strong>.</li>
           <li>Expiration: pick the longest you're comfortable with (you'll paste a new one when it runs out).</li>
           <li>Repository access: <strong>Only select repositories</strong> → <code>resources-data</code>.</li>
-          <li>Permissions → Repository permissions → <strong>Contents: Read and write</strong>.</li>
+          <li>Permissions → Repository permissions → <strong>Contents: Read and write</strong>; for Save a copy and the link check, also <strong>Actions</strong> and <strong>Workflows: Read and write</strong>.</li>
           <li>Generate, copy, and paste it above. It is stored only on this device; do the same on each device.</li>
         </ol>
       </details>
+    {/if}
+  </section>
+
+  <section class="card stack">
+    <h2 class="m0">Save a copy and link check</h2>
+    <p class="small m0">
+      Two small workflows in your <code>resources-data</code> repo on GitHub: <strong>Save a copy</strong> opens a page in Chrome and keeps a copy of it,
+      and the <strong>link check</strong> looks at every link each Monday and marks the ones that stopped working.
+    </p>
+    {#if !sync.config}
+      <p class="small muted m0">Connect sync first.</p>
+    {:else}
+      {#if workflows.ready}
+        <p class="small m0 ok">Set up.{#if lastCheck} Last link check: {lastCheck}, {brokenCount === 1 ? '1 link broken' : `${brokenCount} links broken`}.{/if}</p>
+      {:else if (store.settings.workflows ?? 0) > 0}
+        <p class="small m0">A newer version is ready (version {WORKFLOWS_VERSION}).</p>
+      {/if}
+      {#if setupError}<p class="error small" role="alert">{setupError}</p>{/if}
+      <div class="row">
+        {#if !workflows.ready}
+          <button type="button" class="btn primary" disabled={workflows.installing} onclick={setUp}>{workflows.installing ? 'Setting up…' : (store.settings.workflows ?? 0) > 0 ? 'Update' : 'Set up'}</button>
+        {:else}
+          <button type="button" class="btn" disabled={workflows.check?.state === 'running'} onclick={() => workflows.checkLinks()}>{workflows.check?.state === 'running' ? 'Checking…' : 'Check links now'}</button>
+          <button type="button" class="btn ghost" disabled={workflows.installing} onclick={setUp}>Set up again</button>
+        {/if}
+      </div>
+      {#if workflows.check}
+        <p class="small m0" role="status">{workflows.check.message}{#if workflows.check.url} <a href={workflows.check.url} target="_blank" rel="noopener noreferrer">See it on GitHub</a>{/if}</p>
+      {/if}
+      <p class="small muted m0">The token needs “Actions” and “Workflows: Read and write” on <code>resources-data</code>, besides “Contents”. GitHub gives private repos 2,000 free workflow minutes a month; a copy takes about one, the weekly check a few.</p>
     {/if}
   </section>
 
@@ -153,6 +197,10 @@
 </div>
 
 <style>
+  .ok {
+    color: var(--ok);
+  }
+
   .help {
     padding-left: 1.2rem;
     display: flex;

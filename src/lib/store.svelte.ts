@@ -7,7 +7,7 @@ import { carryOver, SEED_NOTE_KINDS } from './notes';
 import { SEED_PRODUCTS } from './products';
 import { keyIndex, withStatus } from './resources';
 import { COLLECTION_NAMES } from './types';
-import type { BaseRecord, CollectionName, Collections, Copy, Note, NoteKind, Product, Resource, Settings, Status, Tag, TagGroup, Topic } from './types';
+import type { BaseRecord, CollectionName, Collections, Copy, LinkCheck, Note, NoteKind, Product, Resource, Settings, Status, Tag, TagGroup, Topic } from './types';
 import { collator, newId, nowIso } from './util';
 
 type Listener = () => void;
@@ -58,6 +58,7 @@ class Store {
   tagGroups = $derived(live(this.data.tagGroups).sort((a, b) => a.order - b.order || collator.compare(a.name, b.name)));
   copiesByResource = $derived(groupBy(live(this.data.copies).sort((a, b) => (b.savedAt ?? b.createdAt).localeCompare(a.savedAt ?? a.createdAt)), (c) => c.resourceId));
   copiesById = $derived(byId(this.data.copies));
+  checks = $derived(byId(this.data.checks));
 
   #listeners = new Set<Listener>();
 
@@ -152,6 +153,7 @@ class Store {
       await db.saveRecords(name, records);
       this.#broadcast(name, records, false);
     }
+    if (this.loaded && (remote.resources ?? []).some((r) => r.tags?.length || r.notes?.trim())) await this.carryOver();
     return count;
   }
 
@@ -307,6 +309,12 @@ class Store {
   async deleteTagGroup(g: TagGroup): Promise<void> {
     await this.put('tags', this.tags.filter((t) => t.groupId === g.id).map((t) => ({ ...t, groupId: '' })));
     await this.remove('tagGroups', [g]);
+  }
+
+  /** The link check's answer when the resource's link no longer works (for its current address). */
+  brokenFor(r: Resource): LinkCheck | undefined {
+    const c = this.checks.get(r.id);
+    return c && !c.ok && c.url === r.url ? c : undefined;
   }
 
   // ---- saved copies ------------------------------------------------------

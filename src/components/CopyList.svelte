@@ -1,6 +1,8 @@
 <script lang="ts">
   import { copyLabel, COPY_MAX_BYTES, extOf, formatSize, readSavedPage, typeFor } from '../lib/copies';
   import { hostOf, urlKey } from '../lib/links';
+  import { isMhtml, mhtmlToHtml } from '../lib/mhtml';
+  import { workflows } from '../lib/workflows.svelte';
   import { store } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import type { Copy, Resource } from '../lib/types';
@@ -12,6 +14,7 @@
   let { r }: { r: Resource } = $props();
 
   const copies = $derived(store.copiesFor(r.id));
+  const job = $derived(workflows.copies[r.id]);
   let input: HTMLInputElement | undefined = $state();
 
   function when(c: Copy): string {
@@ -23,16 +26,20 @@
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
     if (input) input.value = '';
     if (!file) return;
-    if (file.size > COPY_MAX_BYTES) return void toasts.show('That file is over 50 MB, too big to keep here.', 'error');
+    if (file.size > COPY_MAX_BYTES) return void toasts.show('That file is over 25 MB, too big to keep here.', 'error');
     const type = typeFor(file.name, file.type);
     const meta: Parameters<typeof store.addCopy>[2] = { name: file.name, type, ext: extOf(file.name) };
-    if (type === 'text/html') {
-      const page = readSavedPage(await file.text());
-      if (page.savedAt) meta.savedAt = page.savedAt;
-      if (page.url) {
-        meta.pageUrl = page.url;
-        if (urlKey(page.url) !== urlKey(r.url) && !confirm(`This page was saved from ${hostOf(page.url)}, not from this resource's address. Keep it here anyway?`)) return;
-      }
+    let page: { url?: string; savedAt?: string } = {};
+    try {
+      if (type === 'text/html') page = readSavedPage(await file.text());
+      else if (isMhtml(file.name, type)) page = mhtmlToHtml(new Uint8Array(await file.arrayBuffer()));
+    } catch (err) {
+      return void toasts.show(err instanceof Error ? err.message : 'This file can’t be read.', 'error');
+    }
+    if (page.savedAt) meta.savedAt = page.savedAt;
+    if (page.url) {
+      meta.pageUrl = page.url;
+      if (urlKey(page.url) !== urlKey(r.url) && !confirm(`This page was saved from ${hostOf(page.url)}, not from this resource's address. Keep it here anyway?`)) return;
     }
     await store.addCopy(r.id, file, meta);
     toasts.show('Copy saved.');
@@ -70,11 +77,14 @@
 
   <div class="row">
     <button type="button" class="btn" onclick={() => input?.click()}><Icon name="upload" size={18} />Upload a saved page</button>
-    <button type="button" class="btn" onclick={() => toasts.show('Save a copy is part of stage 2: shown here as a design.')}><Icon name="archive" size={18} />Save a copy</button>
+    <button type="button" class="btn" disabled={job?.state === 'running'} onclick={() => workflows.saveCopy(r)}><Icon name="archive" size={18} />{job?.state === 'running' ? 'Saving…' : 'Save a copy'}</button>
     <input bind:this={input} type="file" accept=".html,.htm,.mhtml,.mht,.pdf,text/html,application/pdf,*/*" hidden onchange={upload} />
   </div>
+  {#if job}
+    <p class="small m0 job {job.state}" role="status">{job.message}{#if job.url} <a href={job.url} target="_blank" rel="noopener noreferrer">See it on GitHub</a>{/if}</p>
+  {/if}
   <p class="small muted m0">
-    <strong>Upload</strong>: a page saved with the SingleFile browser extension (works behind logins), a PDF, or any file.
+    <strong>Upload</strong>: a page saved with the SingleFile browser extension (works behind logins), Chrome's web archive (.mhtml), a PDF, or any file up to 25 MB.
     <strong>Save a copy</strong>: GitHub saves this page for you in about a minute (public pages only).
   </p>
 </section>
@@ -110,6 +120,14 @@
 
   .t {
     font-weight: 600;
+  }
+
+  .job.failed {
+    color: var(--danger);
+  }
+
+  .job.done {
+    color: var(--ok);
   }
 
   .btn.icon {

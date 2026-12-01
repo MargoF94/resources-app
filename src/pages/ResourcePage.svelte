@@ -27,6 +27,7 @@
   const tags = $derived((r?.tagIds ?? []).map((tid) => store.tagsById.get(tid)).filter((t) => !!t));
   const notes = $derived(store.notesFor(id));
   const copies = $derived(store.copiesFor(id));
+  const broken = $derived(r ? store.brokenFor(r) : undefined);
 
   // Linking a note that's already written (on other resources) to this one too.
   let linking = $state(false);
@@ -109,11 +110,11 @@
         <p class="m0 small"><strong>Couldn't be opened when it was added:</strong> {r.access}. The link is kept as it is; open it yourself to check it.</p>
       </div>
     {/if}
-    {#if r.broken}
+    {#if broken}
       <div class="card notice">
         <Icon name="broken" size={18} />
         <p class="m0 small">
-          <strong>Link broken</strong> since {formatDate(r.broken.on)} (the site answered {r.broken.status}).
+          <strong>Link broken</strong>: on {formatDate(broken.on)} {broken.status ? `the site answered ${broken.status}` : 'the site no longer existed'}.
           {#if copies.length}<a href="#/copy/{copies[0].id}">Open the saved copy</a>.{:else}No saved copy was kept.{/if}
         </p>
       </div>

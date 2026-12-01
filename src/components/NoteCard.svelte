@@ -8,15 +8,32 @@
   import Icon from './Icon.svelte';
   import Markdown from './Markdown.svelte';
   import TagChip from './TagChip.svelte';
+  import { toasts } from '../lib/toast.svelte';
 
   // A note: its kind, title and formatted text (long ones folded), the resources it's on, its tags.
   // On a resource's page (`on` = that resource), the other resources are listed as "Also on".
+  // Edit changes the title and text right here, as Markdown; Save shows it formatted again.
   let { note, on }: { note: Note; on?: string } = $props();
 
   const kind = $derived(store.noteKindsById.get(note.kindId));
   const linked = $derived(note.resourceIds.filter((id) => id !== on).map((id) => store.resourcesById.get(id)).filter((r) => !!r));
   const tags = $derived((note.tagIds ?? []).map((id) => store.tagsById.get(id)).filter((t) => !!t));
   let open = $state(false);
+  let editing = $state(false);
+  let draftTitle = $state('');
+  let draft = $state('');
+
+  function edit() {
+    draftTitle = note.title;
+    draft = note.body;
+    editing = true;
+  }
+
+  async function save() {
+    await store.saveNote({ ...note, title: draftTitle.trim(), body: draft });
+    editing = false;
+    toasts.show('Note saved.');
+  }
   const long = $derived(note.body.length > 600 || note.body.split('\n').length > 12);
 </script>
 
@@ -24,12 +41,24 @@
   <header class="row between head">
     <div class="titles">
       <span class="kind">{kind?.name ?? 'Note'}</span>
-      <a class="title" href="#/notes/{note.id}">{noteTitle(note)}</a>
+      {#if note.title.trim() || !note.body.trim()}<a class="title" href="#/notes/{note.id}">{noteTitle(note)}</a>{/if}
     </div>
-    <a class="btn ghost icon" href="#/notes/{note.id}" aria-label="Edit note" title="Edit note"><Icon name="edit" size={18} /></a>
+    {#if !editing}<button type="button" class="btn ghost small" onclick={edit} aria-label="Edit note"><Icon name="edit" size={16} />Edit</button>{/if}
   </header>
 
-  {#if note.body.trim()}
+  {#if editing}
+    <div class="editor stack">
+      <input bind:value={draftTitle} placeholder="Title (optional)" aria-label="Title" />
+      <!-- svelte-ignore a11y_autofocus -->
+      <textarea bind:value={draft} rows={Math.min(24, Math.max(8, draft.split('\n').length + 2))} class="mono" aria-label="Note, in Markdown" autofocus></textarea>
+      <span class="small muted">Markdown: <code>## heading</code>, <code>- list</code>, <code>**bold**</code>, <code>[link](address)</code>, <code>- [ ] to do</code></span>
+      <div class="row">
+        <button type="button" class="btn primary" onclick={save}>Save</button>
+        <button type="button" class="btn" onclick={() => (editing = false)}>Cancel</button>
+        <a class="btn ghost small" href="#/notes/{note.id}">Kind, resources and tags…</a>
+      </div>
+    </div>
+  {:else if note.body.trim()}
     <div class="body" class:folded={long && !open}><Markdown text={note.body} /></div>
     {#if long}<button type="button" class="more" onclick={() => (open = !open)}>{open ? 'Show less' : 'Show all'}</button>{/if}
   {/if}
@@ -91,14 +120,29 @@
     overflow-wrap: anywhere;
   }
 
-  .btn.icon {
-    width: 34px;
-    min-height: 34px;
+  .head .btn.small {
     color: var(--text-2);
+    flex: none;
   }
 
   .body {
     font-size: 0.95rem;
+  }
+
+  .editor {
+    gap: 0.5rem;
+  }
+
+  .mono {
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  code {
+    background: var(--surface-2);
+    padding: 0 0.3em;
+    border-radius: 3px;
   }
 
   .folded {

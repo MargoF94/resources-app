@@ -52,13 +52,15 @@ const TYPES: Record<string, string> = {
 };
 
 export function typeFor(name: string, given = ''): string {
+  // Browsers name web archives differently (message/rfc822, multipart/related or nothing).
+  if (/^(mhtml|mht)$/.test(extOf(name))) return 'multipart/related';
   return given || TYPES[extOf(name)] || 'application/octet-stream';
 }
 
 /** What kind of copy it is, in words: "Web page", "PDF"… */
 export function copyLabel(type: string, name: string): string {
   if (type === 'text/html') return 'Web page';
-  if (type === 'multipart/related') return 'Web archive';
+  if (type === 'multipart/related' || /\.(mhtml|mht)$/i.test(name)) return 'Web archive';
   if (type === 'application/pdf') return 'PDF';
   if (type.startsWith('image/')) return 'Picture';
   return extOf(name).toUpperCase() || 'File';
@@ -70,5 +72,5 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** Saved copies are kept to this size: GitHub refuses files over 100 MB, and big ones are slow on phones. */
-export const COPY_MAX_BYTES = 50 * 1024 * 1024;
+/** Saved copies are kept to this size, so GitHub takes them in one go and phones open them quickly. */
+export const COPY_MAX_BYTES = 25 * 1024 * 1024;

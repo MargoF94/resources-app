@@ -5,8 +5,8 @@ spreadsheets, videos, Trailhead), sorted by product and topic, with a status for
 entirely in the browser and is hosted on GitHub Pages, like Study Log, Reading Log and Money Log.
 Your data stays on your devices and syncs to a private GitHub repo (`resources-data`).
 
-See [PLAN.md](PLAN.md) for the full plan and the build stages (Markdown notes shared between
-resources, your own tags, saved copies of pages, and the Google Calendar schedule come next).
+See [PLAN.md](PLAN.md) for the full plan and the build stages (the Google Calendar schedule comes
+next, then AI summaries).
 
 ## What it does
 
@@ -25,13 +25,22 @@ resources, your own tags, saved copies of pages, and the Google Calendar schedul
 - **Library**: search and filter by product, topic, status, format, source, tag and star; sort;
   download what you see as a spreadsheet (CSV).
 - **Each resource**: open or copy the link, status, star, products, topics, tags, release,
-  summary and notes (saved as you type).
+  summary, notes and saved copies.
+- **Notes** in Markdown, of a kind you choose (AI summary, My notes, Key points, your own).
+  **Edit** a note right where it is; **Save** shows it formatted. One note can be on several
+  resources. The **Notes** page lists them all.
+- **Tags** of your own, in groups you name, with colours; filter the library by several tags.
+- **Saved copies**: upload a page saved with SingleFile, a Chrome web archive (.mhtml), a PDF or
+  any file, or tap **Save a copy** and GitHub saves the page for you. A weekly link check marks
+  links that stopped working and points to the copy. (Settings → Save a copy and link check →
+  Set up, once.)
 
 ## Using it
 
 1. Open the site: `https://margof94.github.io/resources-app/`
 2. **Settings → Sync**: enter your GitHub username, `resources-data`, and a fine-grained token
-   with *Contents: Read and write* on that repo only. Do this on each device.
+   with *Contents: Read and write* on that repo only (and *Actions* and *Workflows: Read and
+   write* for Save a copy and the link check). Do this on each device.
 3. On iPad and iPhone: Safari → Share → **Add to Home Screen** to install it as an app.
 
 ### Adding links through Claude
@@ -47,7 +56,8 @@ npm run add-links -- links.json --out sorted.json             # the file to load
 ```
 
 `links.json` is a list of `{ "url", "title", "product", "also", "topics", "tags", "status",
-"starred", "release", "summary", "notes", "access" }` (only `url` is needed; `product` can be a
+"starred", "release", "summary", "notes", "aiSummary", "access" }` (only `url` is needed; `notes`
+and `aiSummary` are Markdown and become notes; `product` can be a
 name, another name or a short name such as D360); a `.txt` file of pasted links works too.
 
 ## Data
@@ -59,9 +69,13 @@ Two repositories:
 
 ```
 resources-data/
-  library.json                  products, topics, settings
+  library.json                  products, topics, tags and tag groups, note kinds, settings
   resources/<product>.json      the resources whose main product it is
   resources/unsorted.json       resources without a product yet
+  notes.json                    Markdown notes (each on one or more resources)
+  copies.json                   saved copies; their files are in copies/<resource>/
+  checks.json                   the weekly link check's answers (written by the workflow)
+  .github/                      the Save a copy and link check workflows (set up by the app)
 ```
 
 One record per line with sorted keys, so GitHub's history shows exactly what changed.

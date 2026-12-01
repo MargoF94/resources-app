@@ -5,6 +5,7 @@
 // saves a file first (409), the whole round starts again.
 import { getMeta, setMeta } from './db';
 import { GitHubError, getBlobText, listFiles, putText, type SyncConfig } from './github';
+import { copyFiles } from './copyFiles.svelte';
 import { MAIN_PATH, gitBlobSha, isDataPath, parseFile, toFiles } from './merge';
 import { store } from './store.svelte';
 import { debounce, nowIso } from './util';
@@ -112,7 +113,9 @@ class Sync {
           known[path] = sha;
         }
         await setMeta(SHAS_KEY, known);
-        // 2. Send what differs.
+        // 2. Saved copies' files first, so a copy's record never reaches other devices before its file.
+        await copyFiles.sync(cfg, remote);
+        // 3. Send what differs.
         const writes = await changedFiles(toFiles(store.data), remote);
         try {
           for (const [path, text] of writes) {

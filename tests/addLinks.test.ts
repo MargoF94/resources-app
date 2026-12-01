@@ -18,7 +18,7 @@ describe('adding a list of links (as Claude does)', () => {
         { url: 'docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit', product: 'data cloud', topics: ['identity resolution', 'Segmentation'], access: 'Needs Google sign-in' },
         { url: 'https://example.com/old/', title: 'Same page again' },
         { url: 'not a link at all' },
-        { url: 'https://example.com/fin', product: 'Fin', also: ['Agentforce', 'Nope'], status: 'reference', tags: [' cert ', ''] },
+        { url: 'https://example.com/fin', product: 'Fin', also: ['Agentforce', 'Nope'], status: 'reference', tags: [' cert ', '', 'Cert'], aiSummary: '## Fin\n- setup', notes: 'mine' },
         { url: 'https://example.com/mystery', product: 'Commerce Cloud' },
         { url: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/view', title: 'Repeated in the list' },
       ],
@@ -42,7 +42,12 @@ describe('adding a list of links (as Claude does)', () => {
 
     const fin = report.added[2];
     expect(fin.alsoProductIds).toEqual(['agentforce']);
-    expect(fin.tags).toEqual(['cert']);
+    expect(fin.tagIds).toEqual(['tag-cert']);
+    expect(report.madeTags.map((t) => [t.id, t.name, t.color])).toEqual([['tag-cert', 'cert', 'grey']]);
+    expect(report.notes.map((n) => [n.kindId, n.body, n.resourceIds])).toEqual([
+      ['ai-summary', '## Fin\n- setup', [fin.id]],
+      ['my-notes', 'mine', [fin.id]],
+    ]);
     expect(fin.addedVia).toBe('claude');
     expect(fin.finishedOn).toBe('2026-12-01');
 
@@ -50,5 +55,6 @@ describe('adding a list of links (as Claude does)', () => {
     expect(data.products.length).toBe(9);
     expect(data.resources.length).toBe(5);
     expect(data.topics.length).toBe(2);
+    expect([data.tags.length, data.notes.length, data.noteKinds.length]).toEqual([1, 2, 3]);
   });
 });

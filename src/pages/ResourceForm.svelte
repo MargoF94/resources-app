@@ -5,6 +5,7 @@
   import PageHead from '../components/PageHead.svelte';
   import TagPicker from '../components/TagPicker.svelte';
   import { COPY_MAX_BYTES, extOf, formatSize, readSavedPage, typeFor } from '../lib/copies';
+  import { isMhtml, mhtmlToHtml } from '../lib/mhtml';
   import { makeNote } from '../lib/notes';
   import { cleanUrl, displayTitle, FORMATS, formatOf, isWebUrl, sourceOf } from '../lib/links';
   import { guessProduct } from '../lib/products';
@@ -85,8 +86,14 @@
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
     if (fileInput) fileInput.value = '';
     if (!file) return;
-    if (file.size > COPY_MAX_BYTES) return void (error = 'That file is over 50 MB, too big to keep here.');
-    const page = typeFor(file.name, file.type) === 'text/html' ? readSavedPage(await file.text()) : {};
+    if (file.size > COPY_MAX_BYTES) return void (error = 'That file is over 25 MB, too big to keep here.');
+    let page: { url?: string; title?: string; savedAt?: string } = {};
+    try {
+      if (isMhtml(file.name, file.type)) page = mhtmlToHtml(new Uint8Array(await file.arrayBuffer()));
+      else if (typeFor(file.name, file.type) === 'text/html') page = readSavedPage(await file.text());
+    } catch (err) {
+      return void (error = err instanceof Error ? err.message : 'This file can’t be read.');
+    }
     if (page.url) url = page.url;
     if (page.title && !title.trim()) title = page.title;
     savedFile = file;
@@ -180,10 +187,10 @@
           <p class="m0 small grow"><strong>{savedFile.name}</strong> ({formatSize(savedFile.size)}) will be kept as the saved copy.</p>
           <button type="button" class="btn small ghost" onclick={() => (savedFile = null)}>Remove</button>
         {:else}
-          <p class="m0 small grow">Saved the page with SingleFile? Start from the file: its address and title are filled in and the file is kept as a copy.</p>
+          <p class="m0 small grow">Saved the page with SingleFile (or as a web archive in Chrome)? Start from the file: its address and title are filled in and the file is kept as a copy.</p>
           <button type="button" class="btn small" onclick={() => fileInput?.click()}><Icon name="upload" size={16} />From a saved page</button>
         {/if}
-        <input bind:this={fileInput} type="file" accept=".html,.htm,text/html" hidden onchange={fromSavedPage} />
+        <input bind:this={fileInput} type="file" accept=".html,.htm,.mhtml,.mht,text/html" hidden onchange={fromSavedPage} />
       </section>
     {/if}
     <section class="card stack">

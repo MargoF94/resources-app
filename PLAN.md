@@ -47,8 +47,8 @@ name. Topics start empty and are made as links are sorted.
 | Outdated | Replaced by a newer page or release; kept for history |
 | Dropped | Decided not to read |
 
-Shown alongside: ★ star, **Couldn't open** (with the reason), and later **Scheduled**, **Saved
-copy** and **Link broken**.
+Shown alongside: ★ star, **Couldn't open** (with the reason), notes, saved copy, **Link broken**,
+and later **Scheduled**.
 
 ### Format and source
 
@@ -73,7 +73,7 @@ resources/<product>.json      the resources whose main product it is
 resources/unsorted.json       resources without a product yet
 ```
 
-Later stages add `notes.json`, `copies/`, `sessions.json` and `calendar/` (below). One record per line with
+Stage 2 added `notes.json`, `copies.json`, `copies/` and `checks.json`; stage 3 adds `sessions.json` and `calendar/`. One record per line with
 sorted keys, so GitHub's history shows exactly what changed.
 
 ## Adding links through Claude
@@ -105,32 +105,38 @@ apps, only your token reaches `resources-data`: Claude never has access to it.
    - Home: reading now, starred to read, progress per product, recently added.
    - Sync through `resources-data` with your token; works offline; installs to the home screen.
    - Light or dark, backup and restore (also how files from Claude are loaded).
-2. **Notes, tags and saved copies** (designs first, for your approval)
-   - **Markdown notes on each resource**: as many as you like, each with a kind (AI summary, My
-     notes, Key points, or kinds you add yourself), written in Markdown and shown formatted
-     (headings, lists, bold, links, code, tables; any HTML in them is shown as text, never run).
-     Claude can include an *AI summary* note in the links it sorts. The one-line Summary stays
-     for lists; today's Notes box becomes each resource's first *My notes* note.
-   - **One note, several resources**: a note can be linked to any number of resources (a
-     comparison of three docs, what a whole topic taught you). It shows on each of them. A
-     **Notes** page lists every note with search and filters (kind, product, tag); from a
-     resource you can start a note or link an existing one, and from a note add or remove
-     resources.
-   - **Your own tags**: a **Tags** page to create, rename (changed everywhere at once), merge,
-     delete and colour tags, and to sort them into groups you name (e.g. *Certification*,
-     *Client*, *Level*, *Use*). Tags go on resources and notes; the tag picker and the library's
-     filter show them by group, and the library can filter by several tags (all or any). The
-     tags typed so far are carried over.
-   - **Saved copies**: upload a saved page (a single `.html` file from the SingleFile browser
-     extension, which also works for pages behind a login; Chrome's `.mhtml`, converted to HTML;
-     a PDF; or any other file, such as a Drive document downloaded as PDF or .xlsx). Stored in
-     `copies/` in `resources-data` and kept on the device for offline reading. Saved pages open in
-     the app with their scripts switched off, under a banner ("Saved 1 Dec 2026 · Open
-     original").
-   - **Save a copy** for public pages: a workflow in `resources-data` opens the page in a
-     headless browser, saves it as one HTML file and commits it.
-   - **Weekly link check**: marks dead links **Link broken** and points to the saved copy.
-   - Data: `notes.json` for notes; tags and tag groups in `library.json`; files in `copies/`.
+2. **Notes, tags and saved copies** ✅
+   - **Markdown notes**: as many per resource as you like, each of a kind (AI summary, My
+     notes, Key points, or kinds you add on the Notes page). Shown formatted (headings, lists,
+     bold, links, code, tables, to-do checkboxes; HTML and pictures in notes are left out).
+     **Edit** on a note changes it right there, in Markdown; **Save** shows it formatted
+     again. The full editor (kind, the resources it's on, tags, Write/Preview) is one tap away.
+     Stage 1's notes box became each resource's first *My notes* note.
+   - **One note, several resources**: a note can be on any number of resources and shows on
+     each ("Also on"). The **Notes** page lists every note, with search and filters (kind,
+     product, tag); a resource can start a note or link an existing one.
+   - **Your own tags**: the **Tags** page creates, renames, recolours (8 colours), groups,
+     merges and deletes tags; groups are yours to name (Certification, Client, Level…). Tags
+     go on resources and notes. The library filters by several tags (all of them, or any).
+     Stage 1's typed tags became grey tags in no group.
+   - **Saved copies** (up to 25 MB each): upload a page saved with the SingleFile extension
+     (works behind logins), Chrome's web archive (`.mhtml`), a PDF or any file; or start a new
+     resource **From a saved page**, which fills in its address and title. Copies are kept in
+     `copies/` in `resources-data`; other devices download one the first time it's opened and
+     keep it for offline reading. Pages open inside the app with their scripts off, under a bar
+     with the date, the site, **Original** and **Download**.
+   - **Save a copy** for public pages: a workflow in `resources-data` opens the page in Chrome
+     (a headless browser on GitHub), scrolls through it, and saves it as a web archive with its
+     pictures and styles; the copy appears after the next sync. Pages behind a login can't be
+     reached this way: save those yourself with SingleFile.
+   - **Link check**, every Monday (and **Check links now** in Settings): marks resources whose
+     page is gone (404/410, or the whole site) **Link broken**, and points to the saved copy.
+     Answers that aren't sure (sign-in needed, too many requests, site down) change nothing.
+     Google Drive, Slack and Salesforce org links aren't checked (they need a sign-in).
+   - Both workflows are put into `resources-data` by the app (Settings → Save a copy and link
+     check → Set up); the token needs *Actions* and *Workflows: Read and write*.
+   - Data: `notes.json`; tags, tag groups and note kinds in `library.json`; `copies.json` and
+     `copies/`; `checks.json` (written only by the link check, so it never undoes your edits).
 3. **Schedule and Google Calendar**
    - A **Schedule** page (agenda and week); a **Scheduled** badge on resources.
    - Sessions: Study or Reading, date, time and length, one
@@ -157,7 +163,24 @@ apps, only your token reaches `resources-data`: Claude never has access to it.
      seconds).
    - The token on each device then also needs *Actions*, *Secrets* and *Workflows: Read and
      write* on `resources-data`.
-4. **Later, if wanted**
+4. **AI summaries**
+   - **Generate AI summary** on a resource (and as an option when adding a link or a saved
+     page): Claude reads the page and writes an *AI summary* note: what it covers, the key
+     points, what's new, in Markdown you can edit like any note.
+   - Claude reads the saved copy when there is one (so pages behind a login work too, once
+     saved with SingleFile), otherwise the page itself; PDFs are read as documents.
+   - **How**: like Save a copy, a workflow in `resources-data` sends the text to the Claude API
+     (Anthropic's Messages API, with its official SDK) and adds the note to `notes.json`; the
+     app picks it up with the next sync. Works from any device with the token.
+   - **Needs** an Anthropic API key (Claude Console, platform.claude.com) with prepaid credit.
+     API use is billed separately from a Claude subscription. The key is kept as an encrypted
+     secret in `resources-data`, like Reading Log's Send to Kindle password, never in the app.
+   - **Model and cost**: Claude Opus 5.5 by default (best summaries; $4 per million tokens read,
+     $20 per million written: roughly 5–10 cents for a typical page). Claude Haiku 5.5 can be
+     chosen in Settings for much cheaper summaries ($0.10 / $0.50 per million: well under a
+     cent a page). Your choice.
+   - The page's text goes to Anthropic's API to be summarised.
+5. **Later, if wanted**
    - Collections (reading lists across products) with progress and stats.
    - Linking a collection to an exam in Study Log.
    - Moving an event in Google Calendar moves the session in the app.
