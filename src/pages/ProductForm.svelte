@@ -55,8 +55,8 @@
     if (!existing || !topicName.trim()) return;
     const { topic, isNew } = topicByName(store.topics, existing.id, topicName);
     if (!isNew) return void toasts.show(`“${topic.name}” is already a topic.`);
-    await store.saveTopics([topic]);
     topicName = '';
+    await store.saveTopics([topic]);
   }
 
   async function rename(t: Topic) {

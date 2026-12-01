@@ -40,8 +40,8 @@
     const n = newKind.trim();
     if (!n || store.noteKinds.some((k) => normalize(k.name) === normalize(n))) return;
     const now = nowIso();
-    await store.saveNoteKinds([{ id: newId(), createdAt: now, updatedAt: now, name: n, order: store.noteKinds.length }]);
     newKind = '';
+    await store.saveNoteKinds([{ id: newId(), createdAt: now, updatedAt: now, name: n, order: store.noteKinds.length }]);
   }
   async function renameKind(k: NoteKind, name: string) {
     if (name.trim() && name.trim() !== k.name) await store.saveNoteKinds([{ ...k, name: name.trim() }]);

@@ -25,8 +25,8 @@
     if (!n) return;
     if (store.tagGroups.some((g) => normalize(g.name) === normalize(n))) return void toasts.show(`There is already a group called “${n}”.`, 'error');
     const now = nowIso();
-    await store.saveTagGroups([{ id: newId(), createdAt: now, updatedAt: now, name: n, order: store.tagGroups.length }]);
     newGroup = '';
+    await store.saveTagGroups([{ id: newId(), createdAt: now, updatedAt: now, name: n, order: store.tagGroups.length }]);
   }
 
   async function addTag(groupId: string) {
@@ -34,8 +34,8 @@
     if (!n) return;
     if (store.tags.some((t) => normalize(t.name) === normalize(n))) return void toasts.show(`There is already a tag called “${n}”.`, 'error');
     const now = nowIso();
-    await store.saveTags([{ id: newId(), createdAt: now, updatedAt: now, name: n, color: 'grey', groupId, order: store.tags.length }]);
     newTag = { ...newTag, [groupId]: '' };
+    await store.saveTags([{ id: newId(), createdAt: now, updatedAt: now, name: n, color: 'grey', groupId, order: store.tags.length }]);
   }
 
   async function update(t: Tag, patch: Partial<Tag>) {

@@ -18,6 +18,8 @@
   async function add() {
     const n = name.trim().replace(/\s+/g, ' ');
     if (!n) return;
+    // Cleared first: anything typed while the tag is being saved stays in the box.
+    name = '';
     const found = store.tags.find((t) => normalize(t.name) === normalize(n));
     if (found) {
       if (!selected.includes(found.id)) selected = [...selected, found.id];
@@ -27,7 +29,6 @@
       await store.saveTags([t]);
       selected = [...selected, t.id];
     }
-    name = '';
   }
 </script>
 
