@@ -180,7 +180,14 @@ apps, only your token reaches `resources-data`: Claude never has access to it.
      chosen in Settings for much cheaper summaries ($0.10 / $0.50 per million: well under a
      cent a page). Your choice.
    - The page's text goes to Anthropic's API to be summarised.
-5. **Later, if wanted**
+5. **Table view on bigger screens** (designs first, for your approval)
+   - On an iPad, laptop or desktop, the Library (and the lists on Home and Inbox) show each
+     resource as **one row, like a spreadsheet**: star · title · type · product (short name) ·
+     topics · status · source · tags · added · notes / saved copy / broken-link marks · open.
+   - Click a column's heading to sort by it; the filters stay above the table.
+   - Phones keep today's two-line rows. A Rows / Table switch lets you choose on any screen,
+     remembered on each device.
+6. **Later, if wanted**
    - Collections (reading lists across products) with progress and stats.
    - Linking a collection to an exam in Study Log.
    - Moving an event in Google Calendar moves the session in the app.
