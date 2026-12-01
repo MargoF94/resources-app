@@ -31,7 +31,9 @@ export interface LinkEntry {
   aiSummary?: string;
   /** Why the link couldn't be opened ("Needs Google sign-in"). */
   access?: string;
-  /** The resource this one is part of: its address (in the library or earlier in the list), its title, or its id. */
+  /** The main resource this one is related to: its address (in the library or earlier in the list), its title, or its id. */
+  main?: string;
+  /** The same as `main`. */
   parent?: string;
 }
 
@@ -128,10 +130,11 @@ export function addLinks(c: Collections, entries: LinkEntry[], now = new Date())
       },
       now,
     );
-    if (entry.parent?.trim()) {
-      const p = findParent(entry.parent.trim());
+    const mainRef = (entry.main ?? entry.parent)?.trim();
+    if (mainRef) {
+      const p = findParent(mainRef);
       if (p) r.parentId = p.id;
-      else if (!report.unknownParents.includes(entry.parent)) report.unknownParents.push(entry.parent);
+      else if (!report.unknownParents.includes(mainRef)) report.unknownParents.push(mainRef);
     }
     keys.set(urlKey(url), r);
     report.added.push(r);

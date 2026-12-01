@@ -30,6 +30,8 @@ next, then AI summaries).
   **Edit** a note right where it is; **Save** shows it formatted. One note can be on several
   resources. The **Notes** page lists them all.
 - **Tags** of your own, in groups you name, with colours; filter the library by several tags.
+- **Main and related resources**: relate a video's deck, recording and summaries to the video.
+  Lists fold them under it (tap the arrow to unfold); its page lists them with how many are done.
 - **Saved copies**: upload a page saved with SingleFile, a Chrome web archive (.mhtml), a PDF or
   any file, or tap **Save a copy** and GitHub saves the page for you. A weekly link check marks
   links that stopped working and points to the copy. (Settings → Save a copy and link check →
@@ -56,7 +58,8 @@ npm run add-links -- links.json --out sorted.json             # the file to load
 ```
 
 `links.json` is a list of `{ "url", "title", "product", "also", "topics", "tags", "status",
-"starred", "release", "summary", "notes", "aiSummary", "access" }` (only `url` is needed; `notes`
+"starred", "release", "summary", "notes", "aiSummary", "access", "main" }` (only `url` is needed; `main`
+is the address or title of the resource it's related to; `notes`
 and `aiSummary` are Markdown and become notes; `product` can be a
 name, another name or a short name such as D360); a `.txt` file of pasted links works too.
 

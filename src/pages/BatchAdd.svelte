@@ -71,11 +71,11 @@
     <p class="small muted m0">Words on the same line as a link become its title. Links already in your library are left out.</p>
     {#if parent}
       <div class="parent small">
-        <Icon name="up" size={16} /><span>All of them under <a href="#/r/{parent.id}">{displayTitle(parent)}</a></span>
+        <Icon name="up" size={16} /><span>All related to <a href="#/r/{parent.id}">{displayTitle(parent)}</a></span>
         <button type="button" class="btn ghost small" onclick={() => (parentId = '')}>Remove</button>
       </div>
     {:else}
-      <ResourcePicker label="Put them all under a parent (optional)" placeholder="Search for the parent" onpick={(x) => (parentId = x.id)} />
+      <ResourcePicker label="Relate them all to a main resource (optional)" placeholder="Search for the main resource" onpick={(x) => (parentId = x.id)} />
     {/if}
     <div class="grid-2">
       <label class="field">

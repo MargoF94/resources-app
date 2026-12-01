@@ -37,7 +37,7 @@
 <div class="rrow" style:--depth={depth}>
   {#if ontoggle}
     {#if shownKids}
-      <button type="button" class="fold" class:open aria-expanded={open} aria-label="{open ? 'Fold' : 'Unfold'} its {shownKids} children" onclick={ontoggle}>
+      <button type="button" class="fold" class:open aria-expanded={open} aria-label="{open ? 'Fold' : 'Unfold'} its {shownKids} related" onclick={ontoggle}>
         <Icon name="next" size={18} />
       </button>
     {:else}
@@ -45,7 +45,7 @@
     {/if}
   {/if}
   <a class="main" href="#/r/{r.id}">
-    {#if parent}<span class="parent"><Icon name="up" size={12} />Part of {displayTitle(parent)}</span>{/if}
+    {#if parent}<span class="parent"><Icon name="up" size={12} />Related to {displayTitle(parent)}</span>{/if}
     <span class="title">{displayTitle(r)}</span>
     <span class="meta">
       <FormatMark url={r.url} />
@@ -53,7 +53,7 @@
       {#if broken}<span class="ind bad" title="Link broken"><Icon name="broken" size={14} /></span>{/if}
       {#if noteCount}<span class="ind" title="{noteCount} note{noteCount === 1 ? '' : 's'}"><Icon name="note" size={14} />{noteCount}</span>{/if}
       {#if copyCount}<span class="ind" title="Saved copy"><Icon name="archive" size={14} /></span>{/if}
-      {#if progress}<span class="ind kidsn" title="{progress.done} of its {progress.all} children done"><Icon name="list" size={14} />{progress.done}/{progress.all}</span>{/if}
+      {#if progress}<span class="ind kidsn" title="{progress.done} of its {progress.all} related resources done"><Icon name="list" size={14} />{progress.done}/{progress.all}</span>{/if}
       <span class="where">{meta}</span>
     </span>
     {#if r.access}<span class="warn"><Icon name="lock" size={13} />Couldn't open: {r.access}</span>{/if}

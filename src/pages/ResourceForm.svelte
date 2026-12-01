@@ -228,7 +228,7 @@
     <section class="card stack">
       {#if parent}
         <div class="field">
-          <span>Parent</span>
+          <span>Main resource</span>
           <div class="parent">
             <Icon name="up" size={16} />
             <a href="#/r/{parent.id}">{displayTitle(parent)}</a>
@@ -237,8 +237,8 @@
         </div>
       {:else}
         <ResourcePicker
-          label="Parent (optional): the resource this one is part of"
-          placeholder="Search for the parent"
+          label="Main resource (optional): the one this resource is related to"
+          placeholder="Search for the main resource"
           allow={(x) => (existing ? canBeParent(existing, x, store.resourcesById) : true)}
           onpick={(x) => (parentId = x.id)}
         />

@@ -9,7 +9,7 @@
 // resources-data instead (then commit and push it), leaving out links already there.
 //
 // links.json: an array of { url, title?, product?, also?, topics?, tags?, status?, starred?,
-// release?, summary?, notes?, aiSummary?, access?, parent? } (see src/lib/addLinks.ts); notes and
+// release?, summary?, notes?, aiSummary?, access?, main? } (see src/lib/addLinks.ts); notes and
 // aiSummary are Markdown and become notes of those kinds. links.txt: pasted text,
 // one or more links per line, as in the app's "Paste a list".
 // --fetch     for links without a title, opens the page to read its title and description;
@@ -123,7 +123,7 @@ for (const t of report.madeTopics) console.log(`  new topic: ${data.products.fin
 for (const t of report.madeTags) console.log(`  new tag: ${t.name}`);
 if (report.notes.length) console.log(`  ${report.notes.length} note(s)`);
 for (const n of report.unknownProducts) console.log(`! no product called “${n}”: those links went to the Inbox`);
-for (const p of report.unknownParents) console.log(`! no resource “${p}” to put links under: they were added on their own`);
+for (const p of report.unknownParents) console.log(`! no main resource “${p}”: those links were added on their own`);
 console.log(`\n${report.added.length} added, ${report.skipped.length} skipped.`);
 
 if (flags.has('--dry-run')) {

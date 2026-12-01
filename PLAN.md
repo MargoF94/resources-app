@@ -137,6 +137,18 @@ apps, only your token reaches `resources-data`: Claude never has access to it.
      check → Set up); the token needs *Actions* and *Workflows: Read and write*.
    - Data: `notes.json`; tags, tag groups and note kinds in `library.json`; `copies.json` and
      `copies/`; `checks.json` (written only by the link check, so it never undoes your edits).
+   - **Main and related resources** (added after stage 2): a resource can be related to a main
+     one (the November TRE video and its decks, recording and AI summaries). In lists, a main
+     resource has an arrow and a count ("1/6": related ones done, meaning Read or Reference);
+     tap it to unfold its related resources below it, indented. Each device remembers what's
+     unfolded. A related resource whose main one isn't in the list shows on its own, under
+     "Related to …". A resource's page says what it's related to, and lists its **Related**
+     resources (in the order added) with **Add existing**, **Paste a list** and **New
+     related** (which takes the main one's product). The edit form has a **Main resource**
+     field; Paste a list can relate everything to one main resource. Related resources can have
+     their own; a resource can't be related to itself or to one of its own. Deleting a main
+     resource keeps its related ones, on their own. Lists Claude sorts can name each link's
+     main resource (`main`: its address or title).
 3. **Schedule and Google Calendar**
    - A **Schedule** page (agenda and week); a **Scheduled** badge on resources.
    - Sessions: Study or Reading, date, time and length, one

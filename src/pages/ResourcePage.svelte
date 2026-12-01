@@ -40,7 +40,7 @@
   async function adopt(child: Resource) {
     if (!r) return;
     await store.setParent([child], r.id);
-    toasts.show(`“${displayTitle(child).slice(0, 40)}” is now a child of this one.`);
+    toasts.show(`“${displayTitle(child).slice(0, 40)}” is now related to this one.`);
   }
 
   // Linking a note that's already written (on other resources) to this one too.
@@ -83,7 +83,7 @@
 
   async function remove() {
     const kids = r ? store.childrenOf(r.id).length : 0;
-    if (!r || !confirm(`Delete “${displayTitle(r)}”? It is removed from every device.${kids ? ` Its ${kids === 1 ? 'child stays' : `${kids} children stay`}, on ${kids === 1 ? 'its' : 'their'} own.` : ''}`)) return;
+    if (!r || !confirm(`Delete “${displayTitle(r)}”? It is removed from every device.${kids ? ` Its ${kids === 1 ? 'related resource stays' : `${kids} related resources stay`}, on ${kids === 1 ? 'its' : 'their'} own.` : ''}`)) return;
     await store.deleteResource(r);
     toasts.show('Deleted.');
     router.back('/library');
@@ -104,8 +104,8 @@
   <div class="stack">
     <header class="stack head">
       {#if parents.length}
-        <nav class="crumbs small" aria-label="Part of">
-          <Icon name="up" size={14} />Part of
+        <nav class="crumbs small" aria-label="Main resource">
+          <Icon name="up" size={14} />Related to
           {#each parents as p, i (p.id)}{#if i}<span class="muted"> › </span>{/if}<a href="#/r/{p.id}">{displayTitle(p)}</a>{/each}
         </nav>
       {/if}
@@ -187,22 +187,22 @@
 
     <section class="stack">
       <div class="section-head kids-head">
-        <h2>Children{#if progress.all}<span class="small muted count">{progress.done} of {progress.all} done</span>{/if}</h2>
+        <h2>Related{#if progress.all}<span class="small muted count">{progress.done} of {progress.all} done</span>{/if}</h2>
         <div class="row">
           <button type="button" class="btn small" onclick={() => (adding = !adding)}><Icon name="link" size={16} />Add existing</button>
           <a class="btn small" href="#/add/batch?parent={r.id}"><Icon name="clipboard" size={16} />Paste a list</a>
-          <a class="btn small" href="#/add?parent={r.id}{r.productId ? `&product=${r.productId}` : ''}"><Icon name="plus" size={16} />New child</a>
+          <a class="btn small" href="#/add?parent={r.id}{r.productId ? `&product=${r.productId}` : ''}"><Icon name="plus" size={16} />New related</a>
         </div>
       </div>
       {#if adding}
         <div class="card stack">
-          <ResourcePicker label="Find a resource to put under this one" allow={(x) => x.parentId !== r!.id && canBeParent(x, r!, store.resourcesById)} onpick={adopt} />
+          <ResourcePicker label="Find a resource to relate to this one" allow={(x) => x.parentId !== r!.id && canBeParent(x, r!, store.resourcesById)} onpick={adopt} />
         </div>
       {/if}
       {#if childTree.length}
         <div class="card flush"><ResourceTree rows={childTree} under={r.id} /></div>
       {:else}
-        <p class="small muted m0">None. Put the parts of this one here: a video's deck and recording, a course's lessons.</p>
+        <p class="small muted m0">None yet. Relate the resources that belong with this one: a video's deck and recording, a course's lessons.</p>
       {/if}
     </section>
 

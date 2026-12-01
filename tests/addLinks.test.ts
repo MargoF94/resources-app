@@ -21,7 +21,7 @@ describe('adding a list of links (as Claude does)', () => {
         { url: 'https://example.com/fin', product: 'Fin', also: ['Agentforce', 'Nope'], status: 'reference', tags: [' cert ', '', 'Cert'], aiSummary: '## Fin\n- setup', notes: 'mine' },
         { url: 'https://example.com/mystery', product: 'Commerce Cloud' },
         { url: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/view', title: 'Repeated in the list' },
-        { url: 'https://example.com/deck', title: 'Deck', parent: 'https://example.com/fin' },
+        { url: 'https://example.com/deck', title: 'Deck', main: 'https://example.com/fin' },
         { url: 'https://example.com/old-part', parent: 'old' },
         { url: 'https://example.com/lost', parent: 'nowhere' },
       ],
